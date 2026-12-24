@@ -96,15 +96,16 @@ klipperctl --printer ender3 status
 klipperctl --printer voron print start benchy.gcode
 ```
 
-`--url` always wins over `--printer`, and `MOONRAKER_URL` wins over
-the default profile.
+`--url` wins over `--printer`, and both win over `MOONRAKER_URL`, which wins
+over the default profile. A saved API key is only sent to the URL it was saved
+with, so `--url` with another address needs its own `--api-key`.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `Cannot connect to Moonraker at ...` (exit 2) | Wrong `--url`, printer powered off, or Moonraker not running | Verify with `curl http://your-printer:7125/server/info`. Check `sudo systemctl status moonraker` on the printer. |
-| `Authentication required` (exit 2) | API key required but missing | Set `--api-key`, `MOONRAKER_API_KEY`, or add `api_key = "..."` to your profile. |
+| `Moonraker refused the request` (exit 2) | API key missing or wrong; the message includes Moonraker's reason | Set `--api-key`, `MOONRAKER_API_KEY`, or add `api_key = "..."` to your profile. |
 | `Request timed out` (exit 2) | Slow network, busy printer, or a long-running gcode blocking the dispatch | Increase `--timeout`. For `print cancel`, the printer may still be chewing on the cancel sequence; wait and retry. |
 | Commands succeed but `klippy_state` is `shutdown` | Klipper hit a runtime error (config, MCU timer, etc.) | `klipperctl printer firmware-restart`. Investigate `klippy.log` via `klipperctl server logs`. |
 | `File not found on printer` (exit 3) | `print start` with a filename that isn't in the gcodes root | `klipperctl files list` to confirm the exact path; upload with `klipperctl files upload`. |
@@ -337,6 +338,7 @@ cat batch.txt | xargs klipperctl queue add
 
 ```
 --url TEXT        Moonraker server URL (env: MOONRAKER_URL)
+--printer TEXT    Printer profile from the config file
 --api-key TEXT    API key (env: MOONRAKER_API_KEY)
 --json            Machine-readable JSON output
 --no-color        Disable colored output
@@ -357,7 +359,9 @@ url = "http://192.168.1.100:7125"
 api_key = "optional-api-key"
 ```
 
-URL resolution priority: `--url` flag > `MOONRAKER_URL` env var > config file > `http://localhost:7125`
+URL: `--url` flag > `--printer` profile > `MOONRAKER_URL` > default profile > `http://localhost:7125`
+
+API key: `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY` > key of the profile with the same URL. A saved key is only sent to the URL it was saved with.
 
 ## Development
 

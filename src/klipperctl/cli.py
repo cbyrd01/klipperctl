@@ -80,17 +80,21 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
         MoonrakerTimeoutError,
     )
 
+    from klipperctl.client import resolve_connection
+
     if isinstance(error, MoonrakerConnectionError):
-        url = ctx.find_root().params.get("url", "")
+        url, _, _ = resolve_connection(ctx)
         output_error(
             f"Cannot connect to Moonraker at {url}. "
-            "Is the printer on? Set --url or MOONRAKER_URL.",
+            "Is the printer on? Set --url, --printer or MOONRAKER_URL.",
             code=2,
         )
         sys.exit(2)
     elif isinstance(error, MoonrakerAuthError):
         output_error(
-            "Authentication required. Run 'klipperctl auth login' or set --api-key.",
+            f"Moonraker refused the request: {error}. "
+            "Set --api-key or MOONRAKER_API_KEY, or save a key with "
+            "'klipperctl config add-printer NAME URL --api-key KEY'.",
             code=2,
         )
         sys.exit(2)
@@ -109,6 +113,7 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
 
 @click.group(cls=AliasGroup)
 @click.option("--url", envvar="MOONRAKER_URL", help="Moonraker server URL.")
+@click.option("--printer", help="Printer profile from the config file.")
 @click.option("--api-key", envvar="MOONRAKER_API_KEY", help="API key for authentication.")
 @click.option("--json", "json_output", is_flag=True, help="Output raw JSON (machine-readable).")
 @click.option("--no-color", is_flag=True, help="Disable colored output.")
@@ -120,6 +125,7 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
 def cli(
     ctx: click.Context,
     url: str | None,
+    printer: str | None,
     api_key: str | None,
     json_output: bool,
     no_color: bool,

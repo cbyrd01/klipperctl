@@ -14,6 +14,7 @@ from typing import Any
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 # Shared consoles for human-readable output
@@ -104,7 +105,7 @@ def output_error(message: str, code: int = 1) -> None:
     if json_mode:
         click.echo(json.dumps({"error": message, "code": code}), err=True)
     else:
-        error_console.print(f"[red]Error:[/red] {message}")
+        error_console.print(f"[red]Error:[/red] {escape(message)}")
 
 
 def make_table(*columns: str, title: str | None = None) -> Table:

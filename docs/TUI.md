@@ -122,8 +122,8 @@ Nested menu system providing access to all CLI functionality:
 The TUI resolves the printer connection using the same priority as the CLI:
 
 1. `--url` flag on the command line
-2. `MOONRAKER_URL` environment variable
-3. `--printer` flag (named profile from config)
+2. `--printer` flag (named profile from config), before or after `tui`
+3. `MOONRAKER_URL` environment variable
 4. Default printer from config file
 5. `http://localhost:7125`
 
