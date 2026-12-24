@@ -159,7 +159,7 @@ Printer state and direct control.
 
 ### printer status
 
-Show a comprehensive printer dashboard including state, temperatures, and print progress.
+Show a comprehensive printer dashboard including state, temperatures, and print progress. After a print ends, it is shown as the last print with how it ended. `--json` has that in `print_state`: `standby`, `printing`, `paused`, `complete`, `cancelled` or `error`.
 
 ```
 klipperctl printer status

@@ -121,7 +121,7 @@ def totals(ctx: click.Context) -> None:
 
     def _human(data: dict) -> None:
         console.print("[bold]Print Totals[/bold]")
-        console.print(f"  Total Jobs:     {data.get('total_jobs', 0)}")
+        console.print(f"  Total Jobs:     {data.get('total_jobs', 0):.0f}")
         console.print(f"  Total Time:     {format_duration(data.get('total_time', 0))}")
         console.print(f"  Total Filament: {data.get('total_filament_used', 0) / 1000:.1f}m")
         console.print(f"  Longest Job:    {format_duration(data.get('longest_job', 0))}")
