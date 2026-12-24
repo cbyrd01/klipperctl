@@ -5,6 +5,7 @@ The answers have the shapes of Moonraker v0.11.0.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import time
@@ -254,7 +255,11 @@ class TestConsole:
         connection = AsyncMock(on=MagicMock(side_effect=KeyboardInterrupt), identify=identify)
         connection.__aenter__.return_value = connection
         with patch("klipperctl.client.build_async_client", return_value=connection):
-            return run(server, "server", "console")
+            try:
+                return run(server, "server", "console")
+            finally:
+                # asyncio.run() leaves no loop behind, and on Python 3.9 later tests need one.
+                asyncio.set_event_loop(asyncio.new_event_loop())
 
     def test_does_not_register_as_an_agent(self, server: FakeMoonraker) -> None:
         """Moonraker accepts one agent per name, so a second console was refused."""
