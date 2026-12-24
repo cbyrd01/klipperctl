@@ -355,7 +355,7 @@ api_key = "optional-api-key"
 
 URL: `--url` flag > `--printer` profile > `MOONRAKER_URL` > default profile > `http://localhost:7125`
 
-API key: `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY` > key of the profile with the same URL. A saved key is only sent to the URL it was saved with.
+API key: `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY` > key of the profile with the same URL. A saved key is only sent to the URL it was saved with. `MOONRAKER_API_KEY` is not sent to a `--printer` profile, unless `MOONRAKER_URL` is the URL of that profile.
 
 ## Development
 

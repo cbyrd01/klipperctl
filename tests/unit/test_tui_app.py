@@ -381,3 +381,41 @@ class TestKlipperAppMounted:
                 from klipperctl.tui.screens.dashboard import DashboardScreen
 
                 assert isinstance(app.screen, DashboardScreen)
+
+
+class TestNotifications:
+    @pytest.mark.asyncio
+    async def test_text_is_not_markup(self) -> None:
+        """A path such as [/home/pi/x.cfg] is a closing tag to Textual, and used to crash it."""
+        from textual.widgets._toast import Toast
+
+        message = "Unable to open [/home/pi/x.cfg], see [printer] and [red]"
+        app = KlipperApp()
+        with patch.object(app, "poll_printer"):
+            async with app.run_test(notifications=True) as pilot:
+                app.notify(message, severity="error")
+                await pilot.pause()
+                assert app.screen.query_one(Toast).render().plain == message
+
+
+class TestCliCommandConnection:
+    @pytest.mark.asyncio
+    async def test_without_a_key_ignores_the_environment(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The app has chosen its server and key. The key in the environment is another's."""
+        monkeypatch.setenv("MOONRAKER_API_KEY", "env-key")
+        app = KlipperApp(printer_url="http://open.test:7125")
+        with patch.object(app, "poll_printer"), patch(
+            "klipperctl.client.MoonrakerClient"
+        ) as factory:
+            factory.return_value.printer_info.return_value = {"state": "ready"}
+            async with app.run_test() as pilot:
+                app.run_cli_command(["printer", "info"])
+                await app.workers.wait_for_complete()
+                await pilot.pause()
+        assert factory.call_args[1] == {
+            "base_url": "http://open.test:7125",
+            "api_key": None,
+            "timeout": 30.0,
+        }
