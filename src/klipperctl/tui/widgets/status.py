@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Label, ProgressBar, Static
+
+from klipperctl.output import printable
 
 
 class PrinterStatusWidget(Widget):
@@ -61,7 +64,7 @@ class PrinterStatusWidget(Widget):
             color = self._state_color(value)
             label = self.query_one("#state-value", Label)
             msg = f" — {self.state_message}" if self.state_message else ""
-            label.update(f"State: [{color}]{value}{msg}[/{color}]")
+            label.update(Text.assemble("State: ", (printable(f"{value}{msg}"), color)))
         except Exception:
             pass
 
@@ -71,7 +74,7 @@ class PrinterStatusWidget(Widget):
     def watch_filename(self, value: str) -> None:
         try:
             display = value if value else "--"
-            self.query_one("#file-value", Label).update(f"File: {display}")
+            self.query_one("#file-value", Label).update(Text(f"File: {printable(display)}"))
         except Exception:
             pass
 

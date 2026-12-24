@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
 
-from klipperctl.output import format_duration
+from klipperctl.output import format_duration, printable
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 from klipperctl.tui.widgets.status import PrinterStatusWidget
 from klipperctl.tui.widgets.temperatures import TemperatureWidget
@@ -59,7 +60,7 @@ class DashboardScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Static(f"Connected: {self._printer_url}", id="connection-bar")
+        yield Static(Text(f"Connected: {self._printer_url}"), id="connection-bar")
         with Horizontal(id="dashboard-panels"):
             with Vertical(id="left-panel"):
                 yield PrinterStatusWidget(id="printer-status")
@@ -99,6 +100,18 @@ class DashboardScreen(Screen):
             widget.append_result(text, is_error=is_error)
 
         app.send_gcode(message.command, on_result=_on_result)
+
+    def update_connection(self, error: str | None) -> None:
+        """Say whether the values shown are current. Same mount-race guard as below."""
+        try:
+            bar = self.query_one("#connection-bar", Static)
+        except Exception:
+            return
+        if error is None:
+            bar.update(Text(f"Connected: {self._printer_url}"))
+        else:
+            text = f"No status from {self._printer_url}, values are old: {printable(error)}"
+            bar.update(Text(text))
 
     def update_status(self, data: dict[str, Any]) -> None:
         """Update the status widget from printer data.

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import inspect
-from typing import Any, ClassVar
+import threading
+from collections.abc import Callable
+from typing import Any, ClassVar, TypeVar
 
 from rich.markup import escape
 from textual.app import App
@@ -11,6 +15,35 @@ from textual.worker import Worker, WorkerState
 
 # Textual 1.0, the oldest supported version, always reads notifications as markup.
 _NOTIFY_HAS_MARKUP = "markup" in inspect.signature(App.notify).parameters
+
+
+_T = TypeVar("_T")
+
+
+async def _run_in_own_thread(function: Callable[[], _T]) -> _T:
+    """Run a command without waiting for a place in the thread pool.
+
+    ``asyncio.to_thread()`` shares a few threads. When the printer hangs, requests can
+    occupy all of them, and an emergency stop would wait for one to time out.
+    """
+    loop = asyncio.get_running_loop()
+    future: asyncio.Future[_T] = loop.create_future()
+
+    def finish(set_outcome: Callable[[Any], None], outcome: Any) -> None:
+        if not future.done():
+            set_outcome(outcome)
+
+    def run() -> None:
+        try:
+            arguments = (future.set_result, function())
+        except Exception as exc:
+            arguments = (future.set_exception, exc)  # type: ignore[assignment]
+        with contextlib.suppress(RuntimeError):  # the app has quit
+            loop.call_soon_threadsafe(finish, *arguments)
+
+    # Not a daemon: quitting the app must not cut off a command that is being sent.
+    threading.Thread(target=run, name="klipperctl-command").start()
+    return await future
 
 
 class KlipperApp(App):
@@ -52,6 +85,7 @@ class KlipperApp(App):
         self._timeout = timeout
         self._poll_interval = poll_interval
         self._poll_timer: Any = None
+        self._poll_in_flight = False
         self._last_poll_error: str | None = None
         self._consecutive_poll_errors = 0
 
@@ -120,12 +154,18 @@ class KlipperApp(App):
         )
 
     def poll_printer(self) -> None:
-        """Poll printer status and temperatures in a worker thread."""
-        self.run_worker(self._poll_worker, exclusive=True, group="poll")
+        """Poll printer status and temperatures in a worker thread.
+
+        Skipped while the last poll is running. Cancelling it would leave its thread
+        behind, and a printer that hangs would never be reported.
+        """
+        if self._poll_in_flight:
+            return
+        self._poll_in_flight = True
+        self.run_worker(self._poll_worker, group="poll")
 
     async def _poll_worker(self) -> dict[str, Any]:
         """Fetch printer data in a thread worker."""
-        import asyncio
 
         def _fetch() -> dict[str, Any]:
             try:
@@ -145,7 +185,10 @@ class KlipperApp(App):
             except Exception as exc:
                 return {"_error": str(exc)}
 
-        return await asyncio.to_thread(_fetch)
+        try:
+            return await asyncio.to_thread(_fetch)
+        finally:
+            self._poll_in_flight = False
 
     def on_worker_state_changed(self, event: Worker.StateChanged) -> None:
         """Handle worker completion."""
@@ -159,6 +202,7 @@ class KlipperApp(App):
                 self._on_poll_error(str(data["_error"]))
                 return
             self._reset_poll_backoff()
+            self._show_connection(None)
             self._update_dashboard(data)
         elif event.worker.group == "cli_command":
             self._on_cli_result(event)
@@ -176,6 +220,14 @@ class KlipperApp(App):
             self._last_poll_error = message
             self.notify(message, title="Polling error", severity="error", timeout=6)
         self._schedule_poll_backoff()
+        self._show_connection(message)
+
+    def _show_connection(self, error: str | None) -> None:
+        """Say on the dashboard whether its values are current."""
+        from klipperctl.tui.screens.dashboard import DashboardScreen
+
+        if isinstance(self.screen, DashboardScreen):
+            self.screen.update_connection(error)
 
     def _on_fetch_list_result(self, event: Worker.StateChanged) -> None:
         result = event.worker.result
@@ -232,8 +284,6 @@ class KlipperApp(App):
         Mirrors the :meth:`send_gcode` worker pattern: run sync I/O in a
         thread via ``asyncio.to_thread`` so the event loop stays free.
         """
-        import asyncio
-        import contextlib
 
         def _fetch() -> list[dict[str, Any]]:
             try:
@@ -289,14 +339,10 @@ class KlipperApp(App):
             except Exception as exc:
                 return f"{exc}", True
 
-        import asyncio
-
         async def _worker() -> tuple[str, bool]:
-            import contextlib
-
-            text, is_error = await asyncio.to_thread(_send)
+            text, is_error = await _run_in_own_thread(_send)
             if on_result is not None:
-                # `asyncio.to_thread` resumes us on the event loop thread,
+                # The await resumes us on the event loop thread,
                 # so a direct call is safe. A broken callback must not
                 # poison the worker, hence the suppression.
                 with contextlib.suppress(Exception):
@@ -308,15 +354,13 @@ class KlipperApp(App):
     def run_cli_command(self, args: list[str], title: str = "Result") -> None:
         """Execute a CLI command and display the result in a modal."""
 
-        import asyncio
-
         def _run() -> tuple[str, int]:
             from click.testing import CliRunner
 
             from klipperctl.cli import cli
 
             runner = CliRunner()
-            cli_args = ["--url", self._printer_url]
+            cli_args = ["--url", self._printer_url, "--timeout", str(self._timeout)]
             if self._api_key:
                 cli_args.extend(["--api-key", self._api_key])
             cli_args.extend(args)
@@ -342,12 +386,13 @@ class KlipperApp(App):
         async def _worker() -> tuple[str, str, int]:
             try:
                 output, exit_code = await asyncio.wait_for(
-                    asyncio.to_thread(_run), timeout=cli_command_timeout
+                    _run_in_own_thread(_run), timeout=cli_command_timeout
                 )
             except asyncio.TimeoutError:  # the builtin TimeoutError only from Python 3.11
                 return (
                     title,
-                    f"Command timed out after {cli_command_timeout:.0f}s",
+                    f"Command timed out after {cli_command_timeout:.0f}s. The printer may still "
+                    "be running it: check its state before you send it again.",
                     124,
                 )
             return title, output, exit_code
@@ -360,7 +405,6 @@ class KlipperApp(App):
         callback: Any,
     ) -> None:
         """Fetch a list from the API in a worker, then call callback with results."""
-        import asyncio
 
         def _fetch() -> list[tuple[str, str]]:
             try:

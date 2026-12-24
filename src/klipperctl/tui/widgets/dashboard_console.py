@@ -33,6 +33,7 @@ import time
 from collections import deque
 from typing import Any, ClassVar
 
+from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.message import Message
@@ -40,7 +41,7 @@ from textual.widget import Widget
 from textual.widgets import Input, RichLog
 
 from klipperctl.filtering import MessageFilter
-from klipperctl.output import format_timestamp
+from klipperctl.output import format_timestamp, printable
 
 #: Maximum number of recently submitted commands remembered for Up/Down recall.
 MAX_HISTORY = 50
@@ -160,6 +161,7 @@ class DashboardConsoleWidget(Widget):
         self._last_time: float = 0.0
         self._tail_interval: float = tail_interval
         self._tail_timer: Any = None
+        self._tail_in_flight = False
         # Recent user-submitted commands (with local wall time) used to
         # dedupe live-tail entries that come from the user's own
         # interaction with this widget, since the submit path already
@@ -179,7 +181,6 @@ class DashboardConsoleWidget(Widget):
     def compose(self) -> ComposeResult:
         yield RichLog(
             highlight=False,
-            markup=True,
             max_lines=MAX_LOG_LINES,
             id="console-log",
         )
@@ -217,8 +218,18 @@ class DashboardConsoleWidget(Widget):
         fetch = getattr(app, "fetch_gcode_store", None)
         if fetch is None:
             return
-        with contextlib.suppress(Exception):
-            fetch(count=DEFAULT_TAIL_COUNT, on_result=self._on_tail_entries)
+        if self._tail_in_flight:
+            return
+
+        def _on_result(entries: list[dict[str, Any]]) -> None:
+            self._tail_in_flight = False
+            self._on_tail_entries(entries)
+
+        self._tail_in_flight = True
+        try:
+            fetch(count=DEFAULT_TAIL_COUNT, on_result=_on_result)
+        except Exception:
+            self._tail_in_flight = False
 
     def _on_tail_entries(self, entries: list[dict[str, Any]]) -> None:
         """Render new gcode store entries that weren't seen before.
@@ -364,7 +375,7 @@ class DashboardConsoleWidget(Widget):
 
     def append_command(self, command: str) -> None:
         """Echo a command the user just submitted."""
-        self._write(f"[bold cyan]> {command}[/bold cyan]")
+        self._write((f"> {command}", "bold cyan"))
 
     def append_result(self, text: str, is_error: bool = False) -> None:
         """Render a response from the printer.
@@ -375,11 +386,11 @@ class DashboardConsoleWidget(Widget):
         style = "red" if is_error else "green"
         prefix = "!" if is_error else " "
         for line in str(text or "").splitlines() or [""]:
-            self._write(f"[{style}]{prefix} {line}[/{style}]")
+            self._write((f"{prefix} {line}", style))
 
     def append_info(self, text: str) -> None:
         """Render a dim informational line (not a command, not a reply)."""
-        self._write(f"[dim]{text}[/dim]")
+        self._write((text, "dim"))
 
     def append_live_entry(self, entry: dict[str, Any]) -> None:
         """Render a single gcode store entry that arrived via the live tail.
@@ -395,10 +406,10 @@ class DashboardConsoleWidget(Widget):
             return
         entry_type = entry.get("type", "response")
         if entry_type == "command":
-            self._write(f"[bold cyan]> {msg}[/bold cyan]")
+            self._write((f"> {msg}", "bold cyan"))
         else:
             for line in msg.splitlines() or [""]:
-                self._write(f"[green]  {line}[/green]")
+                self._write((f"  {line}", "green"))
 
     def append_history_entry(self, entry: dict[str, Any]) -> None:
         """Render a single Moonraker gcode store entry as a prior-history line.
@@ -414,14 +425,14 @@ class DashboardConsoleWidget(Widget):
             return
         ts_val = entry.get("time")
         ts_str = format_timestamp(ts_val) if ts_val else ""
-        ts_prefix = f"[dim]{ts_str}[/dim] " if ts_str else ""
+        ts_prefix = (f"{ts_str} " if ts_str else "", "dim")
         entry_type = entry.get("type", "response")
         if entry_type == "command":
             # Historical commands echo with the same > prefix as live
             # ones, but in dim cyan so it's clear they aren't live.
-            self._write(f"{ts_prefix}[dim cyan]> {msg}[/dim cyan]")
+            self._write(ts_prefix, (f"> {msg}", "dim cyan"))
         else:
-            self._write(f"{ts_prefix}[dim]{msg}[/dim]")
+            self._write(ts_prefix, (msg, "dim"))
 
     # ------------------------------------------------------------------ #
     # Input handling
@@ -502,8 +513,8 @@ class DashboardConsoleWidget(Widget):
     # Internals
     # ------------------------------------------------------------------ #
 
-    def _write(self, markup: str) -> None:
-        """Write a single line to the RichLog, tolerating early calls.
+    def _write(self, *parts: tuple[str, str]) -> None:
+        """Write a line of (text, style) parts to the RichLog, tolerating early calls.
 
         Drops the write when the widget's screen is not the active
         screen — see :meth:`_widget_is_visible` for the rationale. The
@@ -519,7 +530,7 @@ class DashboardConsoleWidget(Widget):
             log = self.query_one("#console-log", RichLog)
         except Exception:
             return
-        log.write(markup)
+        log.write(Text.assemble(*((printable(text), style) for text, style in parts)))
 
     def _widget_is_visible(self) -> bool:
         """True when this widget's screen is the currently active screen.

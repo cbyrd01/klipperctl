@@ -27,13 +27,17 @@ error_console = Console(highlight=False, emoji=False, stderr=True)
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
+def printable(value: object) -> str:
+    """Drop control characters, which could move the cursor or change the terminal's state."""
+    return _CONTROL_CHARACTERS.sub("", str(value))
+
+
 def plain(value: object) -> str:
     """Prepare text from the printer or the user for ``console.print()`` and tables.
 
     Rich reads ``[...]`` as markup, and raises on a closing tag such as ``[/home/pi]``.
-    Control characters could move the cursor or change the terminal's state.
     """
-    return escape(_CONTROL_CHARACTERS.sub("", str(value)))
+    return escape(printable(value))
 
 
 def format_duration(seconds: float) -> str:
