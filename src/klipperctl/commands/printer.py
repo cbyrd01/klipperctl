@@ -6,7 +6,7 @@ import sys
 
 import click
 from moonraker_client import MoonrakerClient
-from moonraker_client.exceptions import MoonrakerError
+from moonraker_client.exceptions import MoonrakerError, MoonrakerTimeoutError
 from moonraker_client.helpers import (
     PrinterStatus,
     TemperatureReading,
@@ -19,8 +19,9 @@ from moonraker_client.helpers import (
 )
 
 from klipperctl.cli import _handle_error
-from klipperctl.client import get_client
+from klipperctl.client import get_client, get_emergency_client
 from klipperctl.output import (
+    confirm,
     console,
     format_duration,
     format_percent,
@@ -360,9 +361,11 @@ def endstops(ctx: click.Context) -> None:
 
 
 @printer.command()
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def restart(ctx: click.Context) -> None:
+def restart(ctx: click.Context, yes: bool) -> None:
     """Soft restart Klipper."""
+    confirm("Restart Klipper? This ends a running print.", yes)
     try:
         client = get_client(ctx)
         client.printer_restart()
@@ -384,9 +387,11 @@ def restart(ctx: click.Context) -> None:
     show_default=True,
     help="Max wait time in seconds.",
 )
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def firmware_restart_cmd(ctx: click.Context, wait: bool, wait_timeout: float) -> None:
+def firmware_restart_cmd(ctx: click.Context, wait: bool, wait_timeout: float, yes: bool) -> None:
     """Full firmware restart (resets MCUs)."""
+    confirm("Restart Klipper and the firmware? This ends a running print.", yes)
     try:
         client = get_client(ctx)
         if wait:
@@ -412,24 +417,23 @@ def firmware_restart_cmd(ctx: click.Context, wait: bool, wait_timeout: float) ->
 
 
 @printer.command("emergency-stop")
-@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
+@click.option("--yes", is_flag=True, help="Accepted for older scripts. Has no effect.")
 @click.pass_context
 def emergency_stop(ctx: click.Context, yes: bool) -> None:
-    """Emergency stop the printer.
-
-    This will IMMEDIATELY HALT the printer. All heaters will be disabled.
-    """
-    if not yes:
-        click.confirm(
-            "This will IMMEDIATELY HALT the printer. All heaters will be disabled. Continue?",
-            abort=True,
-        )
+    """Stop the printer at once, without asking. Turns off all heaters."""
     try:
-        client = get_client(ctx)
+        client = get_emergency_client(ctx)
         client.emergency_stop()
         if is_json_mode():
             output_json({"result": "ok"})
         else:
             console.print("[red]Emergency stop executed.[/red]")
+    except MoonrakerTimeoutError:
+        output_error(
+            "No answer from Moonraker. The printer may not have stopped: "
+            "send the command again, or turn the power off.",
+            code=2,
+        )
+        sys.exit(2)
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)

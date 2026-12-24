@@ -120,9 +120,9 @@ klipperctl gcode "G28"                    # send GCode (alias)
 klipperctl printer gcode-help             # list available GCode commands
 klipperctl printer objects                # list Klipper printer objects
 klipperctl printer query toolhead --attrs position
-klipperctl printer restart                # soft restart Klipper
-klipperctl printer firmware-restart       # full firmware restart
-klipperctl printer emergency-stop --yes   # emergency stop
+klipperctl printer restart                # soft restart Klipper, asks first
+klipperctl printer firmware-restart --yes # full firmware restart, without asking
+klipperctl printer emergency-stop         # stops at once, never asks
 ```
 
 ### Print Job Management
@@ -209,7 +209,7 @@ klipperctl system reboot --yes
 ```bash
 klipperctl update status                  # update status for all components
 klipperctl update status --refresh        # force refresh (CPU-intensive)
-klipperctl update upgrade                 # upgrade all
+klipperctl update upgrade                 # upgrade all, asks first
 klipperctl update upgrade --name klipper  # upgrade specific component
 klipperctl update rollback klipper
 klipperctl update recover klipper --hard
@@ -326,7 +326,7 @@ cat batch.txt | xargs klipperctl queue add
 |------|---------|
 | 0 | Success. Also Ctrl+C while watching, and `files upload --print` when the print was queued |
 | 1 | Moonraker refused or failed the command, a wait timed out, or `files upload --print` uploaded the file but the print didn't start. Also a declined confirmation, and Ctrl+C otherwise |
-| 2 | Wrong usage, such as an unknown option, a missing argument or local file, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
+| 2 | Wrong usage, such as an unknown option, a missing argument or local file, a missing `--yes` without a terminal, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
 | 3 | `print start` with a file that isn't on the printer |
 
 ## Global Options

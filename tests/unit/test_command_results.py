@@ -41,12 +41,13 @@ def server() -> Iterator[FakeMoonraker]:
     fake.stop()
 
 
-def run(server: FakeMoonraker, *args: str) -> Result:
+def run(server: FakeMoonraker, *args: str, input: str | None = None) -> Result:
     # click 8.1 mixes stderr into stdout unless told otherwise. Later versions never do.
     separate = (
         {"mix_stderr": False} if "mix_stderr" in inspect.signature(CliRunner).parameters else {}
     )
-    return CliRunner(**separate).invoke(cli, ["--url", server.url, *args])  # type: ignore[arg-type]
+    runner = CliRunner(**separate)  # type: ignore[arg-type]
+    return runner.invoke(cli, ["--url", server.url, *args], input=input)
 
 
 class TestPower:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -155,6 +156,31 @@ def output_error(message: str, code: int = 1) -> None:
         click.echo(json.dumps({"error": message, "code": code}), err=True)
     else:
         error_console.print(f"[red]Error:[/red] {plain(message)}")
+
+
+def has_terminal() -> bool:
+    """Check if there is someone to answer a question."""
+    return sys.stdin is not None and sys.stdin.isatty()
+
+
+def confirm(question: str, yes: bool) -> None:
+    """Ask before a command that interrupts a print or changes the printer's software.
+
+    The question goes to stderr, so stdout stays valid JSON. Without a terminal the command
+    is refused, since nobody would see the question.
+
+    Args:
+        question: What the command is about to do.
+        yes: The command's ``--yes`` option.
+    """
+    if yes:
+        return
+    if not has_terminal():
+        output_error(f"{question} Add --yes to confirm this without a terminal.", code=2)
+        sys.exit(2)
+    click.echo(f"{question} [y/N]: ", nl=False, err=True)
+    if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+        raise click.Abort
 
 
 def make_table(*columns: str, title: str | None = None) -> Table:

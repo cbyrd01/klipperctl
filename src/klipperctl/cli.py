@@ -83,7 +83,7 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
     from klipperctl.client import resolve_connection
 
     if isinstance(error, MoonrakerConnectionError):
-        url, _, _ = resolve_connection(ctx)
+        url = ctx.ensure_object(dict).get("url") or resolve_connection(ctx)[0]
         output_error(
             f"Cannot connect to Moonraker at {url}. "
             "Is the printer on? Set --url, --printer or MOONRAKER_URL.",

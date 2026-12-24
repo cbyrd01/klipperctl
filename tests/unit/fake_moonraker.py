@@ -26,11 +26,13 @@ class FakeMoonraker:
     def __init__(self) -> None:
         self.results: dict[str, Any] = {}
         self.requests: list[tuple[str, Any]] = []
+        self.headers: list[Any] = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def _answer(self) -> None:
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                fake.headers.append(self.headers)
                 is_json = "json" in self.headers.get("Content-Type", "")
                 fake.requests.append(
                     (f"{self.command} {self.path}", json.loads(body) if is_json else None)

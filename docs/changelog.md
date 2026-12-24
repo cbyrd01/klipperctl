@@ -8,9 +8,13 @@
 - `config show --json` and `config printers --json` mask API keys, and so does the table of `config show`, which had the first four characters. What to change: a script that needs a saved key can read `config.toml`. `auth api-key` still shows the key of the server.
 - `server config` masks passwords, tokens and the URLs of notifiers, with `--json` too. What to change: read `moonraker.conf` for them, for example with `files download --root config moonraker.conf`.
 - `auth login` shows no part of the token, and `--json` has `username`, `action`, `source` and `stored` (always `false`) in place of the tokens. The help and the output say that nothing is stored. What to change: a script that used the token can get one from `POST /access/login`, or `access_login()` in moonraker-client.
+- These commands ask first: `printer restart`, `printer firmware-restart`, `server restart`, `system service restart`, `system service stop`, `update upgrade`, `update rollback` and `update recover`. Without a terminal and without `--yes` they do nothing and exit with 2. What to change: add `--yes` in scripts, cron jobs and services.
+- `printer emergency-stop` stops at once and never asks. `--yes` is still accepted. What to change: nothing in scripts, but the command no longer waits for a "y".
 
 **Other changes**
 
+- `printer emergency-stop` works with `--url` or `MOONRAKER_URL` when the config file can't be read, and says that the printer may not have stopped if no answer comes.
+- TUI: the same commands ask once before they run.
 - `config set` doesn't repeat the value of a key, token or password.
 - The exit code tables in the README and `docs/CLI.md` match what the program does. They listed 3 for every user error and 130 for Ctrl+C.
 - `print cancel` still asks when Klipper refuses the query for the progress, and reports an unreachable printer before it asks.

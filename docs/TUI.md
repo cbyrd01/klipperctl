@@ -94,7 +94,7 @@ Nested menu system providing access to all CLI functionality:
 2. Select a specific command from the group's submenu
 3. **Smart selection lists**: Commands that accept filenames, device names, services, etc. fetch the available options from the printer API and present a selection list instead of requiring manual text entry
 4. For commands requiring freeform input (GCode, temperatures, paths), a form dialog appears
-5. Destructive commands (delete, cancel, emergency-stop, shutdown, etc.) show a confirmation dialog
+5. Commands that delete, stop or restart something, or change the installed software, show a confirmation dialog
 6. Results are displayed in a modal dialog
 
 **Selection lists are used for:**

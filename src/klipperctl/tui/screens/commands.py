@@ -286,6 +286,15 @@ class _BaseCommandScreen(Screen):
 
         app.fetch_api_list(fetch_fn, _on_items)
 
+    def _confirm_and_execute(self, question: str, args: list[str], title: str) -> None:
+        """Ask, then execute. ``args`` contains --yes, so the command doesn't ask again."""
+
+        def _on_confirm(confirmed: bool | None) -> None:
+            if confirmed:
+                self._execute_cli(args, title)
+
+        self.app.push_screen(ConfirmModal(question), _on_confirm)
+
     def _select_then_confirm(
         self,
         title: str,
@@ -599,7 +608,6 @@ class PrinterCommandScreen(_BaseCommandScreen):
             "gcode-help": ["printer", "gcode-help"],
             "objects": ["printer", "objects"],
             "endstops": ["printer", "endstops"],
-            "restart": ["printer", "restart"],
         }
         if cmd_name in simple:
             self._execute_cli(simple[cmd_name], cmd_name)
@@ -624,8 +632,18 @@ class PrinterCommandScreen(_BaseCommandScreen):
                     + (["--attrs", v["Attrs"]] if v["Attrs"] else [])
                 ),
             )
+        elif cmd_name == "restart":
+            self._confirm_and_execute(
+                "Restart Klipper? This ends a running print.",
+                ["printer", "restart", "--yes"],
+                "Restart",
+            )
         elif cmd_name == "firmware-restart":
-            self._execute_cli(["printer", "firmware-restart"], "Firmware Restart")
+            self._confirm_and_execute(
+                "Restart Klipper and the firmware? This ends a running print.",
+                ["printer", "firmware-restart", "--yes"],
+                "Firmware Restart",
+            )
         elif cmd_name == "emergency-stop":
 
             def _on_confirm(confirmed: bool) -> None:
@@ -864,13 +882,18 @@ class ServerCommandScreen(_BaseCommandScreen):
         simple = {
             "info": ["server", "info"],
             "config": ["server", "config"],
-            "restart": ["server", "restart"],
             "logs": ["server", "logs"],
             "logs-rollover": ["server", "logs-rollover"],
             "announcements": ["server", "announcements"],
         }
         if cmd_name in simple:
             self._execute_cli(simple[cmd_name], cmd_name.replace("-", " ").title())
+        elif cmd_name == "restart":
+            self._confirm_and_execute(
+                "Restart Moonraker? Commands fail until it is back.",
+                ["server", "restart", "--yes"],
+                "Restart",
+            )
         elif cmd_name == "dismiss":
             self._prompt_and_execute(
                 "Dismiss Announcement",
@@ -902,12 +925,19 @@ class SystemCommandScreen(_BaseCommandScreen):
         }
         if cmd_name in simple:
             self._execute_cli(simple[cmd_name], cmd_name.title())
+        elif cmd_name == "service-start":
+            self._select_and_execute(
+                "Service Start — Select Service",
+                _fetch_services,
+                lambda v: ["system", "service", "start", v],
+            )
         elif cmd_name.startswith("service-"):
             action = cmd_name.split("-", 1)[1]
-            self._select_and_execute(
+            self._select_then_confirm(
                 f"Service {action.title()} — Select Service",
                 _fetch_services,
-                lambda v, a=action: ["system", "service", a, v],
+                lambda v, a=action: f"{a.title()} the service '{v}'?",
+                lambda v, a=action: ["system", "service", a, v, "--yes"],
             )
         elif cmd_name in ("shutdown", "reboot"):
 
@@ -934,22 +964,25 @@ class UpdateCommandScreen(_BaseCommandScreen):
         if cmd_name == "status":
             self._execute_cli(["update", "status"], "Update Status")
         elif cmd_name == "upgrade":
-            self._select_and_execute(
+            self._select_then_confirm(
                 "Upgrade — Select Component",
                 _fetch_update_components,
-                lambda v: ["update", "upgrade", "--name", v],
+                lambda v: f"Upgrade '{v}'? The affected services restart.",
+                lambda v: ["update", "upgrade", "--name", v, "--yes"],
             )
         elif cmd_name == "rollback":
-            self._select_and_execute(
+            self._select_then_confirm(
                 "Rollback — Select Component",
                 _fetch_update_components,
-                lambda v: ["update", "rollback", v],
+                lambda v: f"Roll '{v}' back to its previous version?",
+                lambda v: ["update", "rollback", v, "--yes"],
             )
         elif cmd_name == "recover":
-            self._select_and_execute(
+            self._select_then_confirm(
                 "Recover — Select Component",
                 _fetch_update_components,
-                lambda v: ["update", "recover", v],
+                lambda v: f"Recover '{v}'? This discards local changes to its files.",
+                lambda v: ["update", "recover", v, "--yes"],
             )
 
 
