@@ -13,6 +13,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
     unwrap_result,
 )
@@ -63,7 +64,7 @@ def status(ctx: click.Context, refresh: bool) -> None:
                 status_str = "[cyan]update available[/cyan]"
             else:
                 status_str = "[green]up to date[/green]"
-            table.add_row(name, str(version), str(remote), status_str)
+            table.add_row(plain(name), plain(version), plain(remote), status_str)
         print_table(table)
 
     output(version_info, _human)
@@ -78,7 +79,7 @@ def upgrade(ctx: click.Context, name: str | None) -> None:
         client = get_client(ctx)
         if not is_json_mode():
             target = name or "all components"
-            console.print(f"Upgrading {target}...")
+            console.print(f"Upgrading {plain(target)}...")
         result = client.machine_update_upgrade(name=name)
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
@@ -103,7 +104,7 @@ def rollback(ctx: click.Context, name: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Rollback initiated for {name}.")
+        console.print(f"Rollback initiated for {plain(name)}.")
 
 
 @update.command()
@@ -122,4 +123,4 @@ def recover(ctx: click.Context, name: str, hard: bool) -> None:
         output_json(result)
     else:
         mode = "hard" if hard else "soft"
-        console.print(f"Recovery ({mode}) initiated for {name}.")
+        console.print(f"Recovery ({mode}) initiated for {plain(name)}.")

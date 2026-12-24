@@ -14,6 +14,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
 )
 
@@ -37,15 +38,15 @@ def status(ctx: click.Context) -> None:
         state = result.get("queue_state", "unknown")
         jobs = result.get("queued_jobs", [])
         console.print("[bold]Job Queue[/bold]")
-        console.print(f"  State: {state}")
+        console.print(f"  State: {plain(state)}")
         console.print(f"  Jobs:  {len(jobs)}")
         if jobs:
             console.print()
             table = make_table("ID", "Filename", "Added")
             for job in jobs:
                 table.add_row(
-                    job.get("job_id", "?")[:8],
-                    job.get("filename", "?"),
+                    plain(job.get("job_id", "?")[:8]),
+                    plain(job.get("filename", "?")),
                     format_timestamp(job["time_added"]) if "time_added" in job else "?",
                 )
             print_table(table)
@@ -117,7 +118,7 @@ def jump(ctx: click.Context, job_id: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Job {job_id[:8]} moved to front.")
+        console.print(f"Job {plain(job_id[:8])} moved to front.")
 
 
 @queue.command()

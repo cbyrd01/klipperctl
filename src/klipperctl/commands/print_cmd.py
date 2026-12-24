@@ -20,6 +20,7 @@ from klipperctl.output import (
     is_json_mode,
     output,
     output_json,
+    plain,
     watch_loop,
 )
 
@@ -40,7 +41,7 @@ def start(ctx: click.Context, filename: str) -> None:
         if is_json_mode():
             output_json({"result": result, "filename": filename})
         else:
-            console.print(f"Print started: {filename}")
+            console.print(f"Print started: {plain(filename)}")
     except FileNotFoundError as e:
         # helpers.start_print raises FileNotFoundError for a missing *remote*
         # file. Surface it as a user-input error (exit 3) with a clean message
@@ -161,11 +162,11 @@ def _show_progress(client: MoonrakerClient) -> None:
             "cancelled": "red",
         }.get(data["state"], "white")
         console.print("[bold]Print Progress[/bold]")
-        console.print(f"  File:     {data['filename']}")
-        console.print(f"  State:    [{state_color}]{data['state']}[/{state_color}]")
+        console.print(f"  File:     {plain(data['filename'])}")
+        console.print(f"  State:    [{state_color}]{plain(data['state'])}[/{state_color}]")
         console.print(f"  Progress: {data['progress_pct']:.1f}%")
         console.print(f"  Elapsed:  {format_duration(data['elapsed'])}")
         if data["message"]:
-            console.print(f"  Message:  {data['message']}")
+            console.print(f"  Message:  {plain(data['message'])}")
 
     output(data, _human)

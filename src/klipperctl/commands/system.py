@@ -6,7 +6,6 @@ import click
 from moonraker_client import MoonrakerClient
 from moonraker_client.exceptions import MoonrakerAPIError, MoonrakerAuthError, MoonrakerError
 from moonraker_client.helpers import get_system_health
-from rich.markup import escape
 
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
@@ -18,6 +17,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
     unwrap_result,
     watch_loop,
@@ -45,11 +45,13 @@ def info(ctx: click.Context) -> None:
         console.print("[bold]System Information[/bold]")
         cpu = si.get("cpu_info", {})
         if cpu:
-            console.print(f"  CPU:        {cpu.get('model', '?')}")
-            console.print(f"  Cores:      {cpu.get('cpu_count', '?')}")
+            console.print(f"  CPU:        {plain(cpu.get('model', '?'))}")
+            console.print(f"  Cores:      {plain(cpu.get('cpu_count', '?'))}")
         dist = si.get("distribution", {})
         if dist:
-            console.print(f"  OS:         {dist.get('name', '?')} {dist.get('version', '')}")
+            console.print(
+                f"  OS:         {plain(dist.get('name', '?'))} {plain(dist.get('version', ''))}"
+            )
         mem = si.get("memory", {})
         if mem:
             console.print(f"  Memory:     {format_bytes(mem.get('total', 0) * 1024)}")
@@ -58,7 +60,7 @@ def info(ctx: click.Context) -> None:
             for iface, details in net.items():
                 if details.get("ip_addresses"):
                     ips = ", ".join(a.get("address", "") for a in details["ip_addresses"])
-                    console.print(f"  Net ({iface}): {ips}")
+                    console.print(f"  Net ({plain(iface)}): {plain(ips)}")
 
     output(sys_info, _human)
 
@@ -102,7 +104,7 @@ def _show_health(client: MoonrakerClient) -> None:
             total_pct = sum(cpu.values()) / len(cpu) if cpu else 0
             console.print(f"  CPU Usage:  {total_pct:.1f}%")
         if data.get("websocket_connections") is not None:
-            console.print(f"  WS Conns:   {data['websocket_connections']}")
+            console.print(f"  WS Conns:   {plain(data['websocket_connections'])}")
 
     output(data, _human)
 
@@ -171,7 +173,7 @@ def services(ctx: click.Context) -> None:
             state = svc.get("active_state", "?")
             sub = svc.get("sub_state", "?")
             color = "green" if state == "active" else "red" if state == "failed" else "yellow"
-            table.add_row(name, f"[{color}]{state}[/{color}]", sub)
+            table.add_row(plain(name), f"[{color}]{plain(state)}[/{color}]", plain(sub))
         print_table(table)
 
     output(svc_state, _human)
@@ -196,7 +198,7 @@ def restart(ctx: click.Context, service: str) -> None:
     if is_json_mode():
         output_json({"result": "ok", "service": service})
     else:
-        console.print(f"Service '{service}' restart requested.")
+        console.print(f"Service '{plain(service)}' restart requested.")
 
 
 @service_group.command()
@@ -213,7 +215,7 @@ def stop(ctx: click.Context, service: str) -> None:
     if is_json_mode():
         output_json({"result": "ok", "service": service})
     else:
-        console.print(f"Service '{service}' stop requested.")
+        console.print(f"Service '{plain(service)}' stop requested.")
 
 
 @service_group.command()
@@ -230,7 +232,7 @@ def start(ctx: click.Context, service: str) -> None:
     if is_json_mode():
         output_json({"result": "ok", "service": service})
     else:
-        console.print(f"Service '{service}' start requested.")
+        console.print(f"Service '{plain(service)}' start requested.")
 
 
 @system.command()
@@ -276,12 +278,12 @@ def peripherals(ctx: click.Context, device_type: str | None) -> None:
             ]
             console.print(f"[bold]{dt.upper()} Devices ({len(devices)})[/bold]")
             if dt in problems:
-                console.print(f"  Not available: {escape(problems[dt])}")
+                console.print(f"  Not available: {plain(problems[dt])}")
             elif not devices:
                 console.print("  None found.")
             for dev in devices:
                 name, detail = _describe_peripheral(dt, dev)
-                console.print(f"  {escape(name)} [dim]{escape(detail)}[/dim]")
+                console.print(f"  {plain(name)} [dim]{plain(detail)}[/dim]")
             console.print()
 
     output(result, _human)

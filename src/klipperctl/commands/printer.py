@@ -30,6 +30,7 @@ from klipperctl.output import (
     output,
     output_error,
     output_json,
+    plain,
     print_table,
     unwrap_result,
     watch_loop,
@@ -62,19 +63,19 @@ def status(ctx: click.Context) -> None:
     def _human(st: PrinterStatus) -> None:
         state_color = {"ready": "green", "error": "red", "shutdown": "red"}.get(st.state, "yellow")
         console.print("[bold]Printer Status[/bold]")
-        console.print(f"  State:    [{state_color}]{st.state}[/{state_color}]")
+        console.print(f"  State:    [{state_color}]{plain(st.state)}[/{state_color}]")
         if st.state_message:
-            console.print(f"  Message:  {st.state_message}")
-        console.print(f"  Host:     {st.hostname}")
-        console.print(f"  Klipper:  {st.software_version}")
-        console.print(f"  Klippy:   {st.klippy_state}")
+            console.print(f"  Message:  {plain(st.state_message)}")
+        console.print(f"  Host:     {plain(st.hostname)}")
+        console.print(f"  Klipper:  {plain(st.software_version)}")
+        console.print(f"  Klippy:   {plain(st.klippy_state)}")
         console.print()
 
         if st.temperatures:
             table = make_table("Heater", "Current", "Target", "Power")
             for name, t in st.temperatures.items():
                 table.add_row(
-                    name,
+                    plain(name),
                     format_temp(t.current),
                     format_temp(t.target),
                     f"{t.power * 100:.0f}%",
@@ -83,7 +84,7 @@ def status(ctx: click.Context) -> None:
 
         if st.filename:
             console.print()
-            console.print(f"  Printing: {st.filename}")
+            console.print(f"  Printing: {plain(st.filename)}")
             console.print(f"  Progress: {format_percent(st.progress)}")
             console.print(f"  Duration: {format_duration(st.print_duration)}")
 
@@ -119,7 +120,7 @@ def info(ctx: click.Context) -> None:
 
     def _human(data: dict) -> None:
         for key, value in data.items():
-            console.print(f"  {key}: {value}")
+            console.print(f"  {plain(key)}: {plain(value)}")
 
     output(data, _human)
 
@@ -172,7 +173,7 @@ def _show_temps(client: MoonrakerClient, show_all: bool) -> None:
         table = make_table("Heater", "Current", "Target", "Power")
         for name, values in data.items():
             table.add_row(
-                name,
+                plain(name),
                 format_temp(values["current"]),
                 format_temp(values["target"]),
                 f"{values['power'] * 100:.0f}%",
@@ -283,7 +284,7 @@ def gcode_help(ctx: click.Context, name_filter: str | None) -> None:
     def _human(data: dict) -> None:
         table = make_table("Command", "Description")
         for cmd in sorted(data.keys()):
-            table.add_row(cmd, data[cmd])
+            table.add_row(plain(cmd), plain(data[cmd]))
         print_table(table)
 
     output(data, _human)
@@ -304,7 +305,7 @@ def objects(ctx: click.Context) -> None:
 
     def _human(data: list) -> None:
         for obj in sorted(data):
-            console.print(f"  {obj}")
+            console.print(f"  {plain(obj)}")
 
     output(obj_list, _human)
 
@@ -328,12 +329,12 @@ def query(ctx: click.Context, object_names: tuple[str, ...], attrs: str | None) 
 
     def _human(data: dict) -> None:
         for obj_name, obj_data in data.items():
-            console.print(f"[bold]{obj_name}[/bold]")
+            console.print(f"[bold]{plain(obj_name)}[/bold]")
             if isinstance(obj_data, dict):
                 for key, value in obj_data.items():
-                    console.print(f"  {key}: {value}")
+                    console.print(f"  {plain(key)}: {plain(value)}")
             else:
-                console.print(f"  {obj_data}")
+                console.print(f"  {plain(obj_data)}")
 
     output(data, _human)
 
@@ -352,7 +353,7 @@ def endstops(ctx: click.Context) -> None:
         table = make_table("Endstop", "State")
         for name, state in sorted(data.items()):
             color = "green" if state == "open" else "red"
-            table.add_row(name, f"[{color}]{state}[/{color}]")
+            table.add_row(plain(name), f"[{color}]{plain(state)}[/{color}]")
         print_table(table)
 
     output(data, _human)

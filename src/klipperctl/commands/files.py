@@ -32,6 +32,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
 )
 
@@ -118,7 +119,7 @@ def list_files(ctx: click.Context, root: str, sort: str, long_format: bool) -> N
             table = make_table("Path", "Size", "Modified")
             for f in file_list:
                 table.add_row(
-                    f.get("path", f.get("filename", "?")),
+                    plain(f.get("path", f.get("filename", "?"))),
                     format_bytes(f.get("size", 0)),
                     format_timestamp(f["modified"]) if "modified" in f else "?",
                 )
@@ -126,7 +127,7 @@ def list_files(ctx: click.Context, root: str, sort: str, long_format: bool) -> N
             table = make_table("Path", "Size")
             for f in file_list:
                 table.add_row(
-                    f.get("path", f.get("filename", "?")),
+                    plain(f.get("path", f.get("filename", "?"))),
                     format_bytes(f.get("size", 0)),
                 )
         print_table(table)
@@ -146,28 +147,28 @@ def info(ctx: click.Context, filename: str) -> None:
         _handle_error(ctx, e)
 
     def _human(data: dict) -> None:
-        console.print(f"[bold]{data.get('filename', filename)}[/bold]")
+        console.print(f"[bold]{plain(data.get('filename', filename))}[/bold]")
         if "size" in data:
             console.print(f"  Size:            {format_bytes(data['size'])}")
         if "modified" in data:
             console.print(f"  Modified:        {format_timestamp(data['modified'])}")
         if "slicer" in data:
-            console.print(f"  Slicer:          {data['slicer']}")
+            console.print(f"  Slicer:          {plain(data['slicer'])}")
         if "slicer_version" in data:
-            console.print(f"  Slicer Version:  {data['slicer_version']}")
+            console.print(f"  Slicer Version:  {plain(data['slicer_version'])}")
         if "estimated_time" in data:
             console.print(f"  Estimated Time:  {format_duration(data['estimated_time'])}")
         if "filament_total" in data:
             filament_m = data["filament_total"] / 1000.0
             console.print(f"  Filament:        {filament_m:.1f}m")
         if "layer_height" in data:
-            console.print(f"  Layer Height:    {data['layer_height']}mm")
+            console.print(f"  Layer Height:    {plain(data['layer_height'])}mm")
         if "first_layer_height" in data:
-            console.print(f"  First Layer:     {data['first_layer_height']}mm")
+            console.print(f"  First Layer:     {plain(data['first_layer_height'])}mm")
         if "first_layer_bed_temp" in data:
-            console.print(f"  Bed Temp:        {data['first_layer_bed_temp']}\u00b0C")
+            console.print(f"  Bed Temp:        {plain(data['first_layer_bed_temp'])}\u00b0C")
         if "first_layer_extr_temp" in data:
-            console.print(f"  Hotend Temp:     {data['first_layer_extr_temp']}\u00b0C")
+            console.print(f"  Hotend Temp:     {plain(data['first_layer_extr_temp'])}\u00b0C")
 
     output(data, _human)
 
@@ -206,7 +207,7 @@ def upload(
 
     def _human(result: dict) -> None:
         item = result.get("item", {})
-        console.print(f"Uploaded: {item.get('path', file)}")
+        console.print(f"Uploaded: {plain(item.get('path', file))}")
         if not start_print:
             return
         if result.get("print_started", True):
@@ -261,7 +262,7 @@ def download(
         except OSError as e:
             raise click.ClickException(f"Failed to write file: {e}") from e
         if not is_json_mode():
-            console.print(f"Downloaded to: {output_path}")
+            console.print(f"Downloaded to: {plain(output_path)}")
         else:
             output_json({"path": output_path, "filename": filename})
     else:
@@ -289,7 +290,7 @@ def delete(ctx: click.Context, filename: str, root: str, yes: bool) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Deleted: {filename}")
+        console.print(f"Deleted: {plain(filename)}")
 
 
 @files.command()
@@ -307,7 +308,7 @@ def move(ctx: click.Context, source: str, dest: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Moved: {source} -> {dest}")
+        console.print(f"Moved: {plain(source)} -> {plain(dest)}")
 
 
 @files.command()
@@ -325,7 +326,7 @@ def copy(ctx: click.Context, source: str, dest: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Copied: {source} -> {dest}")
+        console.print(f"Copied: {plain(source)} -> {plain(dest)}")
 
 
 @files.command()
@@ -342,7 +343,7 @@ def mkdir(ctx: click.Context, path: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Created: {path}")
+        console.print(f"Created: {plain(path)}")
 
 
 @files.command()
@@ -363,7 +364,7 @@ def rmdir(ctx: click.Context, path: str, force: bool, yes: bool) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Deleted: {path}")
+        console.print(f"Deleted: {plain(path)}")
 
 
 @files.command()
@@ -387,7 +388,7 @@ def thumbnails(ctx: click.Context, filename: str) -> None:
                 str(t.get("width", "?")),
                 str(t.get("height", "?")),
                 format_bytes(t.get("size", 0)),
-                t.get("thumbnail_type", "?"),
+                plain(t.get("thumbnail_type", "?")),
             )
         print_table(table)
 
@@ -408,4 +409,4 @@ def scan(ctx: click.Context, filename: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Metadata scan initiated: {filename}")
+        console.print(f"Metadata scan initiated: {plain(filename)}")
