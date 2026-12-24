@@ -99,7 +99,11 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
         )
         sys.exit(2)
     elif isinstance(error, MoonrakerTimeoutError):
-        output_error("Request timed out. Try increasing --timeout.", code=2)
+        output_error(
+            "No answer within --timeout. If this was a command, the printer may still be "
+            "running it: check its state before sending it again.",
+            code=2,
+        )
         sys.exit(2)
     elif isinstance(error, MoonrakerAPIError):
         output_error(str(error), code=1)

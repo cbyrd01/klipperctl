@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import click
-from moonraker_client.exceptions import MoonrakerError
+from moonraker_client import JsonRpcError
+from moonraker_client.exceptions import MoonrakerAPIError, MoonrakerAuthError, MoonrakerError
 
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
@@ -18,6 +20,7 @@ from klipperctl.output import (
     format_timestamp,
     is_json_mode,
     output,
+    output_error,
     output_json,
     unwrap_result,
 )
@@ -143,7 +146,9 @@ def logs(
         import contextlib
 
         with contextlib.suppress(KeyboardInterrupt):
-            _logs_tail(client, msg_filter, interval, count)
+            # The printer's clock can differ from this one, so compare its timestamps only.
+            last_time = max((e.get("time", 0) for e in entries), default=0)
+            _logs_tail(client, msg_filter, interval, last_time)
 
 
 def _print_log_entry(entry: dict) -> None:
@@ -158,22 +163,21 @@ def _logs_tail(
     client: MoonrakerClient,
     msg_filter: MessageFilter,
     interval: float,
-    count: int | None,
+    last_time: float,
 ) -> None:
-    """Tail-follow gcode store, printing only new entries.
+    """Tail-follow gcode store, printing only entries newer than ``last_time``.
 
     Transient Moonraker errors (network blips, brief restarts) keep the loop
     alive; `KeyboardInterrupt` propagates so Ctrl+C still exits immediately.
     After ``_LOGS_TAIL_WARN_AFTER`` consecutive failures we print a warning
     so the user isn't staring at a dead tail.
     """
-    last_time = time.time()
     consecutive_failures = 0
 
     while True:
         time.sleep(interval)
         try:
-            result = client.server_gcodestore(count=count)
+            result = client.server_gcodestore()
         except MoonrakerError as exc:
             _logger.debug("server_gcodestore transient failure: %s", exc)
             consecutive_failures += 1
@@ -228,7 +232,14 @@ async def _console_stream(ctx: click.Context, msg_filter: MessageFilter) -> None
 
     async with build_async_client(ctx) as client:
         await client.connect_websocket(reconnect=True)
-        await client.identify("klipperctl", __version__, client_type="agent")
+        try:
+            # Moonraker allows one "agent" per name, so a second console would be refused.
+            await client.identify("klipperctl", __version__, client_type="other")
+        except JsonRpcError as exc:
+            # Moonraker accepts the connection and refuses the first call.
+            if "unauthorized" in exc.message.lower():
+                raise MoonrakerAuthError(exc.message, status_code=401) from exc
+            raise MoonrakerAPIError(exc.message, error_code=exc.code) from exc
 
         def on_gcode_response(params: list) -> None:
             message = params[0] if isinstance(params, list) and params else str(params)
@@ -251,15 +262,21 @@ async def _console_stream(ctx: click.Context, msg_filter: MessageFilter) -> None
 
 
 @server.command("logs-rollover")
-@click.option("--app", "application", default="*all*", help="Application name.")
+@click.option("--app", "application", help="moonraker or klipper (default: both).")
 @click.pass_context
-def logs_rollover(ctx: click.Context, application: str) -> None:
+def logs_rollover(ctx: click.Context, application: str | None) -> None:
     """Rollover log files."""
     try:
         client = get_client(ctx)
-        client.server_logs_rollover(application=application)
+        # None leaves it out of the request, which means both.
+        result = client.server_logs_rollover(cast(str, application))
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
+
+    failed = result.get("failed") if isinstance(result, dict) else None
+    if failed:
+        output_error("; ".join(f"{app}: {reason}" for app, reason in failed.items()))
+        sys.exit(1)
 
     if is_json_mode():
         output_json({"result": "ok"})

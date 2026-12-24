@@ -133,6 +133,8 @@ def progress(ctx: click.Context, watch: bool, interval: float) -> None:
 
 def _show_progress(client: MoonrakerClient) -> None:
     """Fetch and display print progress."""
+    # get_print_progress() returns None for errors too, which would read as an idle printer.
+    client.printer_objects_query({"print_stats": ["state"]})
     prog = get_print_progress(client)
 
     if prog is None:

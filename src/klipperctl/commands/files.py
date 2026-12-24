@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 from moonraker_client.exceptions import MoonrakerError
 from moonraker_client.helpers import list_gcode_files, upload_gcode
+from rich.console import Console
 from rich.progress import (
     BarColumn,
     DownloadColumn,
@@ -23,6 +24,7 @@ from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
     console,
+    error_console,
     format_bytes,
     format_duration,
     format_timestamp,
@@ -36,7 +38,7 @@ from klipperctl.output import (
 
 @contextlib.contextmanager
 def _transfer_progress(
-    description: str, show: bool
+    description: str, show: bool, target: Console = console
 ) -> Iterator[Callable[[int, int | None], None]]:
     """Yield a progress callback suitable for ``files_upload``/``files_download``.
 
@@ -56,7 +58,7 @@ def _transfer_progress(
         TransferSpeedColumn(),
         TimeRemainingColumn(),
         TextColumn("{task.percentage:>3.0f}%"),
-        console=console,
+        console=target,
         transient=False,
     )
     task_id: TaskID | None = None
@@ -205,8 +207,14 @@ def upload(
     def _human(result: dict) -> None:
         item = result.get("item", {})
         console.print(f"Uploaded: {item.get('path', file)}")
-        if start_print:
+        if not start_print:
+            return
+        if result.get("print_started", True):
             console.print("Print started.")
+        elif result.get("print_queued"):
+            console.print("Print queued.")
+        else:
+            console.print("[yellow]Print not started. The printer is busy or not ready.[/yellow]")
 
     output(result, _human)
 
@@ -234,7 +242,10 @@ def download(
     try:
         client = get_client(ctx)
         with _transfer_progress(
-            f"Downloading {Path(filename).name}", show=show_progress
+            f"Downloading {Path(filename).name}",
+            show=show_progress,
+            # Without --output, stdout is the file.
+            target=console if output_path else error_console,
         ) as progress_cb:
             data = client.files_download(root, filename, progress=progress_cb)
     except (MoonrakerError, click.Abort, OSError) as e:
@@ -257,7 +268,7 @@ def download(
         if is_json_mode():
             output_json({"filename": filename, "size": len(data) if data else 0})
         else:
-            click.echo(data)
+            click.echo(data, nl=False)
 
 
 @files.command()

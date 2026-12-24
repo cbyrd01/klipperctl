@@ -664,7 +664,7 @@ klipperctl server logs-rollover [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--app TEXT` | Application name (default: all) |
+| `--app TEXT` | `moonraker` or `klipper` (default: both) |
 
 ### server announcements
 

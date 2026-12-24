@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import click
 from moonraker_client import MoonrakerClient
-from moonraker_client.exceptions import MoonrakerError
+from moonraker_client.exceptions import MoonrakerAPIError, MoonrakerAuthError, MoonrakerError
 from moonraker_client.helpers import get_system_health
+from rich.markup import escape
 
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
@@ -242,44 +243,68 @@ def start(ctx: click.Context, service: str) -> None:
 @click.pass_context
 def peripherals(ctx: click.Context, device_type: str | None) -> None:
     """List USB, serial, video, and CAN devices."""
+    result: dict = {}
+    problems: dict[str, str] = {}
     try:
         client = get_client(ctx)
-        result: dict = {}
-        types = [device_type] if device_type else ["usb", "serial", "video", "canbus"]
-        for dt in types:
+        queries = {
+            "usb": client.machine_peripherals_usb,
+            "serial": client.machine_peripherals_serial,
+            "video": client.machine_peripherals_video,
+            "canbus": client.machine_peripherals_canbus,
+        }
+        for dt in [device_type] if device_type else list(queries):
             try:
-                if dt == "usb":
-                    result["usb"] = client.machine_peripherals_usb()
-                elif dt == "serial":
-                    result["serial"] = client.machine_peripherals_serial()
-                elif dt == "video":
-                    result["video"] = client.machine_peripherals_video()
-                elif dt == "canbus":
-                    result["canbus"] = client.machine_peripherals_canbus()
-            except MoonrakerError:
+                result[dt] = queries[dt]()
+            except MoonrakerAuthError:
+                raise
+            except MoonrakerAPIError as exc:
+                # For example, the CAN query fails without a can0 interface.
+                if device_type:
+                    raise
                 result[dt] = []
+                problems[dt] = exc.message
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
 
     def _human(result: dict) -> None:
-        for dt, devices in result.items():
-            dev_list = devices if isinstance(devices, list) else devices.get("devices", [])
-            console.print(f"[bold]{dt.upper()} Devices ({len(dev_list)})[/bold]")
-            if not dev_list:
+        for dt, answer in result.items():
+            devices = [
+                dev
+                for key in _PERIPHERAL_KEYS[dt]
+                for dev in (answer.get(key, ()) if answer else ())
+            ]
+            console.print(f"[bold]{dt.upper()} Devices ({len(devices)})[/bold]")
+            if dt in problems:
+                console.print(f"  Not available: {escape(problems[dt])}")
+            elif not devices:
                 console.print("  None found.")
-            for dev in dev_list:
-                if dt == "usb":
-                    desc = dev.get("description", dev.get("product", "?"))
-                    console.print(
-                        f"  {dev.get('device_num', '?')}: {desc} "
-                        f"[dim]{dev.get('vendor_id', '')}:{dev.get('product_id', '')}[/dim]"
-                    )
-                elif dt == "serial":
-                    console.print(
-                        f"  {dev.get('device_path', '?')} [dim]{dev.get('driver_name', '')}[/dim]"
-                    )
-                else:
-                    console.print(f"  {dev}")
+            for dev in devices:
+                name, detail = _describe_peripheral(dt, dev)
+                console.print(f"  {escape(name)} [dim]{escape(detail)}[/dim]")
             console.print()
 
     output(result, _human)
+
+
+# The keys that Moonraker lists the devices under.
+_PERIPHERAL_KEYS = {
+    "usb": ("usb_devices",),
+    "serial": ("serial_devices",),
+    "video": ("v4l2_devices", "libcamera_devices"),
+    "canbus": ("can_uuids",),
+}
+
+
+def _describe_peripheral(device_type: str, dev: dict) -> tuple[str, str]:
+    """Get a name and a detail to show for one device."""
+    if device_type == "usb":
+        name = dev.get("description") or dev.get("product") or "?"
+        ids = f"{dev.get('vendor_id', '')}:{dev.get('product_id', '')}"
+        return f"{dev.get('device_num', '?')}: {name}", ids
+    if device_type == "serial":
+        return dev.get("device_path", "?"), dev.get("path_by_id") or dev.get("driver_name") or ""
+    if device_type == "video":
+        path = dev.get("device_path") or dev.get("libcamera_id") or "?"
+        return path, dev.get("camera_name") or dev.get("model") or ""
+    return dev.get("uuid", "?"), dev.get("application") or ""
