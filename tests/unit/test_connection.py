@@ -110,6 +110,22 @@ class TestPrinterOption:
     def test_profile_without_a_key(self) -> None:
         assert connection("--printer", "open") == ("http://open.test:7125", None)
 
+    def test_does_not_get_the_key_from_the_environment(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """That key belongs to another printer."""
+        monkeypatch.setenv("MOONRAKER_API_KEY", "env-key")
+        assert connection("--printer", "open")[1] is None
+        monkeypatch.setenv("MOONRAKER_URL", "http://env.test:7125")
+        assert connection("--printer", "open")[1] is None
+
+    def test_gets_the_key_from_the_environment_for_the_same_url(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("MOONRAKER_URL", "http://open.test:7125/")
+        monkeypatch.setenv("MOONRAKER_API_KEY", "env-key")
+        assert connection("--printer", "open")[1] == "env-key"
+
     def test_unknown_profile_is_an_error(self) -> None:
         result, factory = run("--printer", "vorn")
         assert result.exit_code == 2
