@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -341,41 +342,26 @@ class TestKlipperAppMounted:
                 assert app._last_poll_error is None
 
     @pytest.mark.asyncio
-    async def test_cli_command_timeout_returns_exit_124(self) -> None:
-        """A stuck CLI command must not hang the TUI — it must time out."""
-        app = KlipperApp(
-            printer_url="http://test:7125",
-            timeout=0.1,  # Force a very short timeout bound
-        )
+    async def test_cli_command_timeout_shows_notification(self) -> None:
+        """A stuck CLI command must time out without taking the TUI down."""
+        # run_cli_command allows 5 s on top of the HTTP timeout, so this gives it 0.2 s.
+        app = KlipperApp(printer_url="http://test:7125", timeout=-4.8)
+        release = threading.Event()
+
+        def _stuck(*args: object, **kwargs: object) -> object:
+            release.wait(10)
+            return MagicMock(exit_code=0, output="never")
+
         with patch.object(app, "_build_sync_client") as mock_build:
-            mock_client = MagicMock()
-            mock_client.printer_objects_query.return_value = {"status": {}}
-            mock_client.close.return_value = None
-            mock_build.return_value = mock_client
+            mock_build.return_value.printer_objects_query.return_value = {"status": {}}
             async with app.run_test(size=(120, 40), notifications=True) as pilot:
-                # Replace the CliRunner invocation with a blocking sleep via
-                # a stub that would block longer than the TUI timeout.
-                import time as _time
-
-                from klipperctl.tui import app as app_mod
-
-                def _slow_invoke(*args: object, **kwargs: object) -> object:
-                    _time.sleep(5.0)  # would hang without the wait_for guard
-                    return MagicMock(exit_code=0, output="never")
-
-                with patch.object(
-                    app_mod, "CliRunner", create=True
-                ):  # pragma: no cover - defensive
-                    pass
-                # Directly exercise the command via a runner that hangs.
-                with patch("click.testing.CliRunner.invoke", side_effect=_slow_invoke):
+                with patch("click.testing.CliRunner.invoke", side_effect=_stuck), patch.object(
+                    app, "notify"
+                ) as notify:
                     app.run_cli_command(["printer", "info"], title="Slow")
                     await pilot.pause(delay=1.0)
-                # No ResultModal should appear — the path returns exit 124
-                # (timed out) and shows a notification.
-                from klipperctl.tui.screens.commands import ResultModal
-
-                assert not isinstance(app.screen, ResultModal)
+                    release.set()
+                assert "timed out" in str(notify.call_args)
 
     @pytest.mark.asyncio
     async def test_run_cli_command_error_shows_notification(self) -> None:

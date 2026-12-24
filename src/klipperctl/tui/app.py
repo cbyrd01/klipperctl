@@ -305,8 +305,12 @@ class KlipperApp(App):
             cli_args.extend(args)
             result = runner.invoke(cli, cli_args)
             if result.exit_code != 0:
-                # Prefer stderr for errors, fall back to stdout
-                error_text = (result.stderr or result.output or "").strip()
+                # Prefer stderr. click 8.1 mixes it into the output and raises when asked for it.
+                try:
+                    stderr = result.stderr
+                except ValueError:
+                    stderr = ""
+                error_text = (stderr or result.output or "").strip()
                 if not error_text:
                     error_text = f"Command failed (exit code {result.exit_code})"
                 return error_text, result.exit_code
@@ -322,7 +326,7 @@ class KlipperApp(App):
                 output, exit_code = await asyncio.wait_for(
                     asyncio.to_thread(_run), timeout=cli_command_timeout
                 )
-            except TimeoutError:
+            except asyncio.TimeoutError:  # the builtin TimeoutError only from Python 3.11
                 return (
                     title,
                     f"Command timed out after {cli_command_timeout:.0f}s",
