@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import click
 from click.core import ParameterSource
 from moonraker_client import AsyncMoonrakerClient, MoonrakerClient
+from moonraker_client.exceptions import MoonrakerAPIError, MoonrakerError
 
 from klipperctl.config import get_printer_url, load_config
 
@@ -144,6 +145,35 @@ def get_client(ctx: click.Context) -> MoonrakerClient:
         ctx.call_on_close(client.close)
     result: MoonrakerClient = ctx.obj["client"]
     return result
+
+
+# Optional components of Moonraker that commands need, and their sections in moonraker.conf.
+_SECTIONS = {"power": "power NAME", "update_manager": "update_manager"}
+
+
+def explain_missing_component(
+    client: MoonrakerClient, error: Exception, component: str
+) -> str | None:
+    """Say so if a request got a 404 because Moonraker runs without an optional component.
+
+    A 404 can have other causes, such as an unknown updater, an older Moonraker or a proxy.
+    So this asks Moonraker which components it has, and returns None unless that settles it.
+    """
+    if not isinstance(error, MoonrakerAPIError) or error.status_code != 404:
+        return None
+    try:
+        info = client.server_info()
+        loaded, failed = info["components"], info.get("failed_components") or []
+        if component in loaded:
+            return None
+        if component in failed:
+            return f"Moonraker couldn't load its {component} component. See moonraker.log."
+    except (MoonrakerError, OSError, LookupError, TypeError, AttributeError):
+        return None
+    return (
+        f"Moonraker's {component} component isn't configured. "
+        f"It needs a [{_SECTIONS[component]}] section in moonraker.conf."
+    )
 
 
 def get_emergency_client(ctx: click.Context) -> MoonrakerClient:

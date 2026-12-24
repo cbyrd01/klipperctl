@@ -24,6 +24,7 @@
 - The `dev` extra is gone. Development uses `uv sync --extra tui`; see the README.
 - Fixed with moonraker-client 0.3.0: `power on`, `power off` and `auth login` failed on every call. `printer set-temp --tool 1 --wait` never saw the tool reach its temperature. `printer firmware-restart` could send up to three restarts after a timeout.
 - `printer status` says "Printing" only during a print. It used to say so for the last print too, even if that was cancelled days ago. It shows a paused print as paused and an ended one as the last print, and `--json` has the new key `print_state` (always `null` with moonraker-client before 0.3.0). The TUI dashboard and the question of `print cancel` had the same mistake.
+- `power` and `update` commands say so when Moonraker's `power` or `update_manager` component isn't configured, in the TUI too. They used to say "HTTP 404 - code=404 - Not Found". The exit code is still 1.
 - `history totals` shows the number of jobs as a whole number.
 - `printer temps` and `print progress` fail when the printer can't be reached. They used to show an empty table or "No active print." and exit with 0.
 - `--watch` prints errors and continues, so it survives a printer restart. Refused credentials end it.

@@ -807,7 +807,7 @@ klipperctl system peripherals [OPTIONS]
 
 ## update
 
-Software update management.
+Software update management. Needs an `[update_manager]` section in `moonraker.conf`.
 
 ### update status
 
@@ -863,7 +863,7 @@ klipperctl update recover NAME [OPTIONS]
 
 ## power
 
-Power device control.
+Power device control. Needs a `[power NAME]` section in `moonraker.conf`.
 
 ### power list
 

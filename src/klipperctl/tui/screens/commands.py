@@ -523,11 +523,26 @@ def _fetch_file_list(client: Any) -> list[tuple[str, str]]:
     return [(f["path"], _esc(f["path"])) for f in files]
 
 
+def _request(client: Any, component: str, call: Callable[[], Any]) -> Any:
+    """Call Moonraker, and name the optional component if that is what's missing."""
+    from moonraker_client.exceptions import MoonrakerAPIError
+
+    from klipperctl.client import explain_missing_component
+
+    try:
+        return call()
+    except MoonrakerAPIError as error:
+        reason = explain_missing_component(client, error, component)
+        if reason is None:
+            raise
+        raise RuntimeError(reason) from error
+
+
 def _fetch_power_devices(client: Any) -> list[tuple[str, str]]:
     """Fetch power device names."""
     from klipperctl.output import unwrap_result
 
-    raw = client.power_devices_list()
+    raw = _request(client, "power", client.power_devices_list)
     devices = unwrap_result(raw, "devices")
     if isinstance(devices, list):
         return [(d["device"], _esc(d["device"])) for d in devices if "device" in d]
@@ -547,7 +562,7 @@ def _fetch_services(client: Any) -> list[tuple[str, str]]:
 
 def _fetch_update_components(client: Any) -> list[tuple[str, str]]:
     """Fetch updatable component names."""
-    data = client.machine_update_status()
+    data = _request(client, "update_manager", client.machine_update_status)
     version_info = data.get("version_info", {})
     return [
         (name, f"{_esc(name)}  [dim]({_esc(str(info.get('version', '?')))})[/dim]")
