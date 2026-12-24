@@ -27,30 +27,24 @@ With TUI support (interactive terminal dashboard):
 pip install "klipperctl[tui]"
 ```
 
-**Requires Python 3.8+.** The TUI (`klipperctl[tui]`) additionally requires Python 3.9+
-(Textual ≥1.0 dropped 3.8 support); on Python 3.8 the core CLI works but `klipperctl tui`
-will exit with a message that `textual` is not installed.
+**Requires Python 3.9+.**
 
-For development (sibling-checkout layout):
+For development:
 
 ```bash
-git clone https://github.com/cbyrd01/moonraker-client.git
 git clone https://github.com/cbyrd01/klipperctl.git
 cd klipperctl
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e "../moonraker-client"          # editable sibling for local changes
-pip install -e ".[dev,tui]"                   # editable install of klipperctl
+mise install              # uv, gitleaks and zizmor, pinned in mise.toml
+uv sync --extra tui       # .venv with the locked dependencies
+scripts/install-hooks.sh  # secret scan before each commit
+uv run klipperctl --help
 ```
 
-The editable `moonraker-client` install shadows the PyPI dependency declared in
-`pyproject.toml`, so local changes to either repo are picked up immediately.
-
-Build local wheels for smoke testing (no PyPI upload):
+To work against a local checkout of `moonraker-client`, install it over the locked one. `uv sync` puts the locked one back, so use `--no-sync` after it:
 
 ```bash
-python -m build                                 # in each repo
-pip install dist/moonraker_client-*.whl dist/klipperctl-*.whl
-klipperctl --help
+uv pip install -e ../moonraker-client
+uv run --no-sync pytest tests/unit
 ```
 
 ## Quick Start
@@ -367,16 +361,21 @@ API key: `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY`
 
 ```bash
 # Run tests
-pytest tests/unit/                        # unit tests (no server needed)
-MOONRAKER_URL=http://printer:7125 pytest tests/functional/ --functional
+uv run pytest tests/unit/                 # unit tests (no server needed)
+MOONRAKER_URL=http://printer:7125 uv run pytest tests/functional/ --functional
+scripts/test-debian11.sh                  # Debian 11, Python 3.9 (needs Docker)
 
 # Lint and format
-ruff check src/ tests/
-ruff format src/ tests/
+uv run ruff check src tests
+uv run ruff format src tests
 
 # Type check
-mypy src/klipperctl/
+uv run mypy
 ```
+
+mypy no longer supports 3.9 as a target, so it checks against 3.10.
+
+`uv.lock` is committed, and uv and Dependabot skip releases less than three days old. To update by hand: `uv lock --upgrade`, `mise upgrade --bump`, `mise lock`. Python 3.9 resolves to the last release of each dependency that supports it.
 
 ## License
 

@@ -17,7 +17,7 @@ identical assertions. Runners re-use existing code wherever possible:
 
 All runner methods are ``async`` because the TUI modality must drive a
 live Textual Pilot, and Pilot operations must be awaited. The library
-and CLI runners wrap their sync calls in ``_to_thread`` so the
+and CLI runners wrap their sync calls in ``asyncio.to_thread`` so the
 three modalities share an identical async signature and tests can be
 written once against the abstract interface.
 """
@@ -25,25 +25,13 @@ written once against the abstract interface.
 from __future__ import annotations
 
 import asyncio
-import functools
 import json
-import sys
 import time
 import uuid
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from click.testing import CliRunner
-
-if sys.version_info >= (3, 9):
-    _to_thread = asyncio.to_thread
-else:
-    # ``asyncio.to_thread`` is 3.9+. Provide a small backport for the
-    # functional test harness when running on Python 3.8.
-    async def _to_thread(func, *args, **kwargs):  # type: ignore[no-untyped-def]
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, functools.partial(func, *args, **kwargs))
-
 
 if TYPE_CHECKING:
     from moonraker_client import MoonrakerClient
@@ -210,17 +198,17 @@ class LibraryRunner(WorkflowRunner):
         def _call() -> str:
             return _read_print_state(self._client)
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def set_hotend_temp(self, target: float) -> None:
         from moonraker_client.helpers import set_hotend_temp
 
-        await _to_thread(set_hotend_temp, self._client, target)
+        await asyncio.to_thread(set_hotend_temp, self._client, target)
 
     async def set_bed_temp(self, target: float) -> None:
         from moonraker_client.helpers import set_bed_temp
 
-        await _to_thread(set_bed_temp, self._client, target)
+        await asyncio.to_thread(set_bed_temp, self._client, target)
 
     async def get_hotend_target(self) -> float:
         from moonraker_client.helpers import get_temperatures
@@ -229,14 +217,14 @@ class LibraryRunner(WorkflowRunner):
             reading = get_temperatures(self._client).get("extruder")
             return float(reading.target) if reading else 0.0
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def wait_until_temp(
         self, heater: str, target: float, tol: float = 3.0, timeout: float = 180.0
     ) -> bool:
         from moonraker_client.helpers import wait_for_temps
 
-        return await _to_thread(
+        return await asyncio.to_thread(
             wait_for_temps,
             self._client,
             {heater: target},
@@ -246,25 +234,25 @@ class LibraryRunner(WorkflowRunner):
         )
 
     async def upload_sentinel_gcode(self) -> str:
-        return await _to_thread(_upload_sentinel, self._client)
+        return await asyncio.to_thread(_upload_sentinel, self._client)
 
     async def start_print(self, filename: str) -> None:
         from moonraker_client.helpers import start_print
 
-        await _to_thread(start_print, self._client, filename)
+        await asyncio.to_thread(start_print, self._client, filename)
 
     async def cancel_print(self) -> None:
-        await _to_thread(self._client.print_cancel)
+        await asyncio.to_thread(self._client.print_cancel)
 
     async def send_gcode(self, command: str) -> None:
         from moonraker_client.helpers import send_gcode
 
-        await _to_thread(send_gcode, self._client, command)
+        await asyncio.to_thread(send_gcode, self._client, command)
 
     async def tail_logs_for(self, marker: str, timeout: float = 10.0) -> bool:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            found = await _to_thread(_scan_gcode_store_for, self._client, marker)
+            found = await asyncio.to_thread(_scan_gcode_store_for, self._client, marker)
             if found:
                 return True
             await asyncio.sleep(0.5)
@@ -293,7 +281,7 @@ class CliModalityRunner(WorkflowRunner):
             cli_args.append("--json")
         cli_args.extend(args)
         result = self._runner.invoke(cli, cli_args)
-        # click 8.1 (Python 3.8 floor) raises ValueError on result.stderr
+        # click 8.1 (used on Python 3.9) raises ValueError on result.stderr
         # when mix_stderr defaults to True. Fall back to stderr_bytes.
         try:
             stderr = result.stderr or ""
@@ -309,7 +297,7 @@ class CliModalityRunner(WorkflowRunner):
         return json.loads(out)
 
     async def _invoke_json(self, *args: str) -> object:
-        return await _to_thread(self._invoke_json_sync, *args)
+        return await asyncio.to_thread(self._invoke_json_sync, *args)
 
     async def _invoke_ok(self, *args: str) -> None:
         def _run() -> None:
@@ -317,7 +305,7 @@ class CliModalityRunner(WorkflowRunner):
             if code != 0:
                 raise RuntimeError(f"CLI {' '.join(args)} failed: {err}")
 
-        await _to_thread(_run)
+        await asyncio.to_thread(_run)
 
     async def get_state(self) -> str:
         # `klipperctl printer status` surfaces the *klippy* state (stays
@@ -332,7 +320,7 @@ class CliModalityRunner(WorkflowRunner):
             with MoonrakerClient(base_url=self._url, timeout=15.0) as c:
                 return _read_print_state(c)
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def set_hotend_temp(self, target: float) -> None:
         await self._invoke_ok("printer", "set-temp", "--hotend", str(target))
@@ -373,7 +361,7 @@ class CliModalityRunner(WorkflowRunner):
             with MoonrakerClient(base_url=self._url, timeout=15.0) as c:
                 return _upload_sentinel(c)
 
-        return await _to_thread(_do)
+        return await asyncio.to_thread(_do)
 
     async def start_print(self, filename: str) -> None:
         await self._invoke_ok("print", "start", filename)
@@ -393,7 +381,7 @@ class CliModalityRunner(WorkflowRunner):
 
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if await _to_thread(_scan_once):
+            if await asyncio.to_thread(_scan_once):
                 return True
             await asyncio.sleep(0.5)
         return False
@@ -447,7 +435,7 @@ class TuiRunner(WorkflowRunner):
             with self._lib_client() as c:
                 return _read_print_state(c)
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def set_hotend_temp(self, target: float) -> None:
         await self._run_cli_via_tui(["printer", "set-temp", "--hotend", str(target)])
@@ -463,7 +451,7 @@ class TuiRunner(WorkflowRunner):
                 reading = get_temperatures(c).get("extruder")
                 return float(reading.target) if reading else 0.0
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def wait_until_temp(
         self, heater: str, target: float, tol: float = 3.0, timeout: float = 180.0
@@ -480,14 +468,14 @@ class TuiRunner(WorkflowRunner):
                     poll_interval=2.0,
                 )
 
-        return await _to_thread(_call)
+        return await asyncio.to_thread(_call)
 
     async def upload_sentinel_gcode(self) -> str:
         def _do() -> str:
             with self._lib_client() as c:
                 return _upload_sentinel(c)
 
-        return await _to_thread(_do)
+        return await asyncio.to_thread(_do)
 
     async def start_print(self, filename: str) -> None:
         await self._run_cli_via_tui(["print", "start", filename])
@@ -509,7 +497,7 @@ class TuiRunner(WorkflowRunner):
 
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if await _to_thread(_scan_once):
+            if await asyncio.to_thread(_scan_once):
                 return True
             await asyncio.sleep(0.5)
         return False

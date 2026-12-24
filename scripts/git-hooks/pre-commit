@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Blocks a commit whose staged changes contain a secret.
+set -euo pipefail
+
+if ! command -v mise >/dev/null 2>&1; then
+    echo "pre-commit: mise not found; install it, then run 'mise install' in the repo root." >&2
+    exit 1
+fi
+mise exec -- gitleaks git --pre-commit --staged --redact --no-banner

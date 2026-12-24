@@ -51,9 +51,10 @@ class TestTuiCommand:
                 },
             },
         }
-        with patch("klipperctl.client.load_config", return_value=mock_config), patch(
-            "klipperctl.tui.app.KlipperApp"
-        ) as mock_app_cls:
+        with (
+            patch("klipperctl.client.load_config", return_value=mock_config),
+            patch("klipperctl.tui.app.KlipperApp") as mock_app_cls,
+        ):
             mock_app = MagicMock()
             mock_app_cls.return_value = mock_app
             runner.invoke(cli, ["tui", "--printer", "myprinter"])
@@ -67,9 +68,10 @@ class TestTuiCommand:
     def test_tui_uses_global_url(self) -> None:
         pytest.importorskip("textual")
         runner = CliRunner()
-        with patch("klipperctl.client.load_config", return_value={}), patch(
-            "klipperctl.tui.app.KlipperApp"
-        ) as mock_app_cls:
+        with (
+            patch("klipperctl.client.load_config", return_value={}),
+            patch("klipperctl.tui.app.KlipperApp") as mock_app_cls,
+        ):
             mock_app = MagicMock()
             mock_app_cls.return_value = mock_app
             runner.invoke(cli, ["--url", "http://flag:7125", "tui"])
@@ -80,9 +82,11 @@ class TestTuiCommand:
     def test_tui_uses_env_url(self) -> None:
         pytest.importorskip("textual")
         runner = CliRunner()
-        with patch("klipperctl.client.load_config", return_value={}), patch(
-            "klipperctl.tui.app.KlipperApp"
-        ) as mock_app_cls, patch.dict("os.environ", {"MOONRAKER_URL": "http://env:7125"}):
+        with (
+            patch("klipperctl.client.load_config", return_value={}),
+            patch("klipperctl.tui.app.KlipperApp") as mock_app_cls,
+            patch.dict("os.environ", {"MOONRAKER_URL": "http://env:7125"}),
+        ):
             mock_app = MagicMock()
             mock_app_cls.return_value = mock_app
             runner.invoke(cli, ["tui"])
@@ -95,9 +99,11 @@ class TestTuiCommand:
         env = os.environ.copy()
         env.pop("MOONRAKER_URL", None)
         env.pop("MOONRAKER_API_KEY", None)
-        with patch("klipperctl.client.load_config", return_value={}), patch(
-            "klipperctl.tui.app.KlipperApp"
-        ) as mock_app_cls, patch.dict("os.environ", env, clear=True):
+        with (
+            patch("klipperctl.client.load_config", return_value={}),
+            patch("klipperctl.tui.app.KlipperApp") as mock_app_cls,
+            patch.dict("os.environ", env, clear=True),
+        ):
             mock_app = MagicMock()
             mock_app_cls.return_value = mock_app
             runner.invoke(cli, ["tui"])

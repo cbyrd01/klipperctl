@@ -77,7 +77,7 @@ class TestDashboardScreen:
 
                 bar = app.screen.query_one("#connection-bar", Static)
                 # The connection bar should show the printer URL
-                assert "myprinter" in bar.content
+                assert "myprinter" in str(bar.render())
 
 
 class TestConsoleScreen:

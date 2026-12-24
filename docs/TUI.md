@@ -13,7 +13,7 @@ pip install klipperctl[tui]
 For development:
 
 ```bash
-pip install -e ".[dev,tui]"
+uv sync --extra tui
 ```
 
 ## Launching the TUI

@@ -1,0 +1,8 @@
+[settings]
+# New versions wait three days before mise resolves to them.
+minimum_release_age = "3d"
+
+[tools]
+gitleaks = "8.30.1"
+uv = "0.14.0"
+zizmor = "1.33.1"

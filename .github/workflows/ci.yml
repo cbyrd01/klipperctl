@@ -1,54 +1,152 @@
+# Runs on every pull request and every push to main. Pull requests from forks run without
+# secrets and with a read-only token. Actions are pinned to commits (Dependabot updates them);
+# uv, gitleaks and zizmor are pinned in mise.toml, with checksums in mise.lock.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: uv sync --locked --extra tui
+      - run: uv run --no-sync ruff check src tests
+      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync mypy
+      - run: uv build
+
   test:
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          version: 2026.12.14
+          cache: false
+      - run: uv sync --locked --no-default-groups --group test --extra tui
+      - run: uv run --no-sync pytest tests/unit
 
-      - name: Install package
-        run: |
-          python -m pip install --upgrade pip
-          # Textual >=1.0 requires Python 3.9+; on 3.8 install without the tui extra.
-          if [[ "${{ matrix.python-version }}" == "3.8" ]]; then
-            pip install -e ".[dev]"
-          else
-            pip install -e ".[dev,tui]"
-          fi
+  lowest:
+    name: Oldest supported dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      UV_PYTHON: "3.9"
+      UV_RESOLUTION: lowest-direct
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: uv sync --no-default-groups --group test --extra tui
+      - run: uv run --no-sync pytest tests/unit
 
-      - name: Lint (ruff check)
-        run: ruff check src/ tests/
+  unreleased-client:
+    name: Unreleased moonraker-client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      # Change to main once moonraker-client 0.3.0 is merged there.
+      CLIENT_REF: docs/0.3.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: uv sync --locked --no-default-groups --group test --extra tui
+      - run: uv pip install "moonraker-client @ git+https://github.com/cbyrd01/moonraker-client@$CLIENT_REF"
+      - run: uv run --no-sync pytest tests/unit
 
-      - name: Format check (ruff format)
-        run: ruff format --check src/ tests/
+  debian-11:
+    name: Debian 11 on arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: scripts/test-debian11.sh
 
-      - name: Type check (mypy)
-        run: mypy src/klipperctl/
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks reads the whole history
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: gitleaks git --redact --no-banner
 
-      - name: Unit tests
-        run: pytest tests/unit/
+  workflows:
+    name: Workflow audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: false
+      - run: zizmor .github
+        env:
+          GH_TOKEN: ${{ github.token }}

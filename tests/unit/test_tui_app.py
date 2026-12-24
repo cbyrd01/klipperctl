@@ -355,9 +355,10 @@ class TestKlipperAppMounted:
         with patch.object(app, "_build_sync_client") as mock_build:
             mock_build.return_value.printer_objects_query.return_value = {"status": {}}
             async with app.run_test(size=(120, 40), notifications=True) as pilot:
-                with patch("click.testing.CliRunner.invoke", side_effect=_stuck), patch.object(
-                    app, "notify"
-                ) as notify:
+                with (
+                    patch("click.testing.CliRunner.invoke", side_effect=_stuck),
+                    patch.object(app, "notify") as notify,
+                ):
                     app.run_cli_command(["printer", "info"], title="Slow")
                     await pilot.pause(delay=1.0)
                     release.set()

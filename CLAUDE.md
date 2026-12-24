@@ -10,32 +10,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Setup
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pip install -e "../moonraker-client"  # sibling library dependency
+mise install && uv sync --extra tui && scripts/install-hooks.sh
+uv pip install -e ../moonraker-client  # optional: a local client. Use `uv run --no-sync` after it
 
 # Run
 klipperctl --help
 klipperctl --url http://your-printer:7125 status
 
 # Unit tests (no server needed)
-pytest tests/unit/
+uv run pytest tests/unit/
 
 # Single test file
-pytest tests/unit/test_commands.py -v
+uv run pytest tests/unit/test_commands.py -v
 
 # Single test
-pytest tests/unit/test_commands.py::TestPrinterStatus::test_json_output -v
+uv run pytest tests/unit/test_commands.py::TestPrinterStatus::test_json_output -v
 
 # Functional tests (requires a live Moonraker server)
-MOONRAKER_URL=http://192.168.1.212:7125 pytest tests/functional/ --functional
+MOONRAKER_URL=http://your-printer:7125 uv run pytest tests/functional/ --functional
 
 # Lint and format
-ruff check src/ tests/
-ruff format src/ tests/
+uv run ruff check src tests
+uv run ruff format src tests
 
 # Type check
-mypy src/klipperctl/
+uv run mypy
 ```
 
 ## Architecture
@@ -93,12 +92,13 @@ mypy src/klipperctl/
 
 ### Dependencies
 
-- **Python 3.8+** for the core CLI. The TUI requires Python 3.9+ (Textual ≥1.0 dropped 3.8).
+- **Python 3.9+**, the system Python on Debian 11. 3.9 locks to click 8.1.8 and httpx 0.28.1, the last releases that support it.
 - `click>=8.1` — CLI framework (zero transitive deps)
 - `rich>=13.0` — Tables, colored output
-- `moonraker-client>=0.1.0` — Moonraker API client library (httpx + websockets)
-- Optional TUI: `textual>=1.0; python_version>='3.9'` — Terminal UI framework (install with `pip install klipperctl[tui]`). On Python 3.8 the extra resolves to nothing and `klipperctl tui` exits with the existing "textual not installed" ImportError guard.
-- Dev: `pytest`, `pytest-asyncio`, `ruff`, `mypy`
+- `moonraker-client>=0.2.0` — Moonraker API client library (httpx + websockets)
+- Optional TUI: `textual>=1.0` — Terminal UI framework (install with `pip install klipperctl[tui]`)
+- Dev: dependency groups in `pyproject.toml`, locked in `uv.lock` with a 3-day cooldown
+- Tools: `uv`, `gitleaks` and `zizmor`, pinned in `mise.toml` and `mise.lock`
 
 ### Test Structure
 
@@ -134,8 +134,8 @@ mypy src/klipperctl/
 
 ### Workflows
 
-- `.github/workflows/ci.yml` — runs on every PR and push to `main`. Matrix across Python 3.8–3.13: `ruff check`, `ruff format --check`, `mypy`, `pytest tests/unit/`. Installs with `pip install -e ".[dev,tui]"` on 3.9+ so Textual-dependent TUI tests run; on 3.8 installs `".[dev]"` only (Textual ≥1.0 requires 3.9+), and TUI test modules skip via `pytest.importorskip("textual")`. Functional tests are not run in CI.
-- `.github/workflows/release.yml` — triggered on `v*.*.*` tag push (and `workflow_dispatch` for TestPyPI-only dry-runs). Three jobs: `build` (sdist + wheel via `python -m build`) → `publish-testpypi` → `publish-pypi`. The PyPI job is gated on a tag ref, so manual dispatch can never reach prod PyPI.
+- `.github/workflows/ci.yml` — runs on every PR and push to `main`. Unit tests on Python 3.9 to 3.15, on 3.9 with the oldest supported dependencies, on Debian 11 arm64, and against the unreleased `moonraker-client` named by `CLIENT_REF`. Lint and mypy run once, on the Python in `.python-version`. A gitleaks scan of the full history and a zizmor audit of the workflows. Functional tests are not run in CI.
+- `.github/workflows/release.yml` — triggered on `v*.*.*` tag push (and `workflow_dispatch` for TestPyPI-only dry-runs). Three jobs: `build` (sdist + wheel via `uv build`) → `publish-testpypi` → `publish-pypi`. The PyPI job is gated on a tag ref, so manual dispatch can never reach prod PyPI.
 
 ### PyPI Trusted Publishing (OIDC — no API tokens)
 
@@ -155,14 +155,14 @@ GitHub environments (*Settings → Environments*):
 - `testpypi` — no restrictions.
 - `pypi` — required reviewer (cbyrd01); deployment refs restricted to `v*.*.*` tags on branch `main`.
 
-Attestations (PEP 740) are emitted automatically by `pypa/gh-action-pypi-publish@release/v1`; no separate Sigstore step.
+Attestations (PEP 740) are emitted automatically by `pypa/gh-action-pypi-publish`; no separate Sigstore step.
 
 ### Cutting a release
 
 1. Bump the version in **both** places (they must match; the build job verifies this):
    - `pyproject.toml` → `[project] version = "X.Y.Z"`
    - `src/klipperctl/__init__.py` → `__version__ = "X.Y.Z"`
-2. Commit: `release: vX.Y.Z`.
+2. Run `uv lock` and date the entry in `docs/changelog.md`. Commit: `release: vX.Y.Z`.
 3. Tag and push:
    ```bash
    git tag vX.Y.Z

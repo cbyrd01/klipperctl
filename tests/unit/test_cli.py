@@ -141,7 +141,7 @@ class TestErrorHandling:
         with patch("klipperctl.client.build_client", return_value=client):
             result = runner.invoke(cli, ["print", "start", "missing.gcode"])
         assert result.exit_code == 3
-        # click 8.1 (Python 3.8 floor) merges stderr into output by default
+        # click 8.1 (used on Python 3.9) merges stderr into output by default
         # and raises on result.stderr access; click 8.2+ separates them.
         stderr_bytes = getattr(result, "stderr_bytes", None) or b""
         combined = result.output + stderr_bytes.decode("utf-8", errors="replace")
