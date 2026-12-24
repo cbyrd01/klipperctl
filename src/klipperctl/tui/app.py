@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Any, ClassVar
 
+from rich.markup import escape
 from textual.app import App
 from textual.worker import Worker, WorkerState
+
+# Textual 1.0, the oldest supported version, always reads notifications as markup.
+_NOTIFY_HAS_MARKUP = "markup" in inspect.signature(App.notify).parameters
 
 
 class KlipperApp(App):
@@ -49,6 +54,18 @@ class KlipperApp(App):
         self._poll_timer: Any = None
         self._last_poll_error: str | None = None
         self._consecutive_poll_errors = 0
+
+    def notify(self, message: str, **kwargs: Any) -> None:
+        """Show a message as it is.
+
+        Error texts and paths can contain brackets, which Textual reads as markup. An
+        unmatched closing tag stops the app.
+        """
+        if _NOTIFY_HAS_MARKUP:
+            kwargs["markup"] = False
+        else:
+            message = escape(message)
+        super().notify(message, **kwargs)
 
     def on_mount(self) -> None:
         """Set up the dashboard and start polling."""
@@ -303,7 +320,8 @@ class KlipperApp(App):
             if self._api_key:
                 cli_args.extend(["--api-key", self._api_key])
             cli_args.extend(args)
-            result = runner.invoke(cli, cli_args)
+            # Without a key here, the one in the environment belongs to another printer.
+            result = runner.invoke(cli, cli_args, env={"MOONRAKER_API_KEY": None})
             if result.exit_code != 0:
                 # Prefer stderr. click 8.1 mixes it into the output and raises when asked for it.
                 try:

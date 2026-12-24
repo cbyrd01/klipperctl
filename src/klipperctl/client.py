@@ -72,7 +72,7 @@ def resolve_connection(
     API key, first match wins:
         1. --api-key flag
         2. --printer profile's key, when its URL is the one in use
-        3. MOONRAKER_API_KEY
+        3. MOONRAKER_API_KEY, unless --printer chose the server and MOONRAKER_URL is another
         4. Key of the profile whose URL is the one in use
 
     A saved key is only sent to the URL it was saved with.
@@ -102,11 +102,15 @@ def resolve_connection(
         or get_printer_url(config)
         or DEFAULT_URL
     )
-    profile_key = profile.get("api_key") if _same_server(profile.get("url", ""), url) else None
+    profile_url = profile.get("url", "")
+    from_profile = bool(profile) and _same_server(profile_url, url)
+    env_key = os.environ.get("MOONRAKER_API_KEY")
+    if from_profile and not _same_server(os.environ.get("MOONRAKER_URL", ""), url):
+        env_key = None  # it belongs to another printer
     api_key = (
         flag("api_key")
-        or profile_key
-        or os.environ.get("MOONRAKER_API_KEY")
+        or (profile.get("api_key") if from_profile else None)
+        or env_key
         or _saved_api_key(config, url)
     )
     return url, api_key, params.get("timeout", 30.0)
