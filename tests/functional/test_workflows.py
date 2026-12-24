@@ -34,6 +34,8 @@ import uuid
 
 import pytest
 
+from tests.functional._harness import API_KEY
+
 # These workflows are not cheap (they wait on real hardware). Mark them
 # so users can select them with `pytest -m workflows` or skip them with
 # `pytest -m "functional and not workflows"`.
@@ -145,14 +147,14 @@ async def _ensure_not_printing(  # type: ignore[no-untyped-def]
             # Soft cleanup didn't take; hard-reset the firmware.
             with (
                 contextlib.suppress(Exception),
-                MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client,
+                MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client,
             ):
                 restart_firmware(client, timeout=timeout, poll_interval=2.0)
 
     # Also recover from Klippy shutdown (MCU timer errors, etc).
     with (
         contextlib.suppress(Exception),
-        MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client,
+        MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client,
     ):
         status = get_printer_status(client)
         if status.klippy_state != "ready":

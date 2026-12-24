@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 import uuid
 from abc import ABC, abstractmethod
@@ -38,6 +39,10 @@ if TYPE_CHECKING:
     from textual.pilot import Pilot
 
     from klipperctl.tui.app import KlipperApp
+
+
+# For servers that don't trust this computer's address. The CLI reads the variable itself.
+API_KEY = os.environ.get("MOONRAKER_API_KEY")
 
 
 # --------------------------------------------------------------------------- #
@@ -317,7 +322,7 @@ class CliModalityRunner(WorkflowRunner):
         from moonraker_client import MoonrakerClient
 
         def _call() -> str:
-            with MoonrakerClient(base_url=self._url, timeout=15.0) as c:
+            with MoonrakerClient(base_url=self._url, timeout=15.0, api_key=API_KEY) as c:
                 return _read_print_state(c)
 
         return await asyncio.to_thread(_call)
@@ -358,7 +363,7 @@ class CliModalityRunner(WorkflowRunner):
         from moonraker_client import MoonrakerClient
 
         def _do() -> str:
-            with MoonrakerClient(base_url=self._url, timeout=15.0) as c:
+            with MoonrakerClient(base_url=self._url, timeout=15.0, api_key=API_KEY) as c:
                 return _upload_sentinel(c)
 
         return await asyncio.to_thread(_do)
@@ -376,7 +381,7 @@ class CliModalityRunner(WorkflowRunner):
         from moonraker_client import MoonrakerClient
 
         def _scan_once() -> bool:
-            with MoonrakerClient(base_url=self._url, timeout=15.0) as c:
+            with MoonrakerClient(base_url=self._url, timeout=15.0, api_key=API_KEY) as c:
                 return _scan_gcode_store_for(c, marker)
 
         deadline = time.monotonic() + timeout
@@ -420,7 +425,7 @@ class TuiRunner(WorkflowRunner):
     def _lib_client(self) -> MoonrakerClient:
         from moonraker_client import MoonrakerClient
 
-        return MoonrakerClient(base_url=self._url, timeout=15.0)
+        return MoonrakerClient(base_url=self._url, timeout=15.0, api_key=API_KEY)
 
     # Interface ---------------------------------------------------------- #
 

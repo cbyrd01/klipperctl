@@ -7,9 +7,11 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.functional._harness import API_KEY
+
 pytest.importorskip("textual")
 
-MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://localhost:7125")
+MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "")
 
 
 @pytest.mark.functional
@@ -24,7 +26,7 @@ class TestTuiDashboard:
         from klipperctl.tui.widgets.status import PrinterStatusWidget
         from klipperctl.tui.widgets.temperatures import TemperatureWidget
 
-        app = KlipperApp(printer_url=MOONRAKER_URL)
+        app = KlipperApp(printer_url=MOONRAKER_URL, api_key=API_KEY)
         async with app.run_test(size=(120, 40)) as pilot:
             # Wait for initial poll to complete
             await pilot.pause(delay=3.0)
@@ -46,7 +48,7 @@ class TestTuiDashboard:
         from klipperctl.tui.screens.console import ConsoleScreen
         from klipperctl.tui.screens.dashboard import DashboardScreen
 
-        app = KlipperApp(printer_url=MOONRAKER_URL)
+        app = KlipperApp(printer_url=MOONRAKER_URL, api_key=API_KEY)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             assert isinstance(app.screen, DashboardScreen)
@@ -77,7 +79,7 @@ class TestTuiDashboard:
         from klipperctl.tui.app import KlipperApp
         from klipperctl.tui.screens.commands import CommandMenuScreen
 
-        app = KlipperApp(printer_url=MOONRAKER_URL)
+        app = KlipperApp(printer_url=MOONRAKER_URL, api_key=API_KEY)
         async with app.run_test(size=(120, 40)) as pilot:
             # Navigate to commands > Server > Info
             await pilot.press("m")
@@ -113,7 +115,7 @@ class TestTuiDashboard:
         from klipperctl.tui.screens.dashboard import DashboardScreen
         from klipperctl.tui.widgets.status import PrinterStatusWidget
 
-        app = KlipperApp(printer_url=MOONRAKER_URL, poll_interval=0.5)
+        app = KlipperApp(printer_url=MOONRAKER_URL, poll_interval=0.5, api_key=API_KEY)
         async with app.run_test(size=(160, 40)) as pilot:
             # Let at least one poll populate the dashboard with real data.
             await pilot.pause(delay=3.0)

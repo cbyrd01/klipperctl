@@ -22,6 +22,8 @@ import uuid
 
 import pytest
 
+from tests.functional._harness import API_KEY
+
 pytest.importorskip("textual")
 
 pytestmark = [pytest.mark.functional, pytest.mark.asyncio]
@@ -54,11 +56,11 @@ async def test_full_console_backfills_and_has_no_literal_markup(
     _ = printer_ready
 
     marker = f"KLIPPERCTL_FULL_BACKFILL_{uuid.uuid4().hex[:10]}"
-    with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+    with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
         send_gcode(client, f"M118 {marker}")
     await asyncio.sleep(0.5)
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         await _open_full_console(app, pilot)
         widget = app.screen.query_one("#full-console", DashboardConsoleWidget)
@@ -93,7 +95,7 @@ async def test_full_console_streams_new_entries_live(
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         await _open_full_console(app, pilot)
         widget = app.screen.query_one("#full-console", DashboardConsoleWidget)
@@ -109,7 +111,7 @@ async def test_full_console_streams_new_entries_live(
         post_backfill_watermark = widget._last_time
 
         marker = f"KLIPPERCTL_FULL_STREAM_{uuid.uuid4().hex[:10]}"
-        with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+        with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
             send_gcode(client, f"M118 {marker}")
 
         log = widget.query_one("#console-log", RichLog)
@@ -138,7 +140,7 @@ async def test_full_console_submit_renders_reply(moonraker_url: str, printer_rea
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         await _open_full_console(app, pilot)
         widget = app.screen.query_one("#full-console", DashboardConsoleWidget)
@@ -174,7 +176,7 @@ async def test_full_console_escape_pops_screen_in_one_press(
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         await _open_full_console(app, pilot)
         assert isinstance(app.screen, ConsoleScreen)
