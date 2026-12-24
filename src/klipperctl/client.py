@@ -168,7 +168,7 @@ def explain_missing_component(
             return None
         if component in failed:
             return f"Moonraker couldn't load its {component} component. See moonraker.log."
-    except (MoonrakerError, OSError, LookupError, TypeError, AttributeError):
+    except (MoonrakerError, OSError, LookupError, TypeError, AttributeError, ValueError):
         return None
     return (
         f"Moonraker's {component} component isn't configured. "
