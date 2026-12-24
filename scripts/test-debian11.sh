@@ -18,6 +18,9 @@ docker run --rm \
     --volume "$PWD/pyproject.toml:/src/pyproject.toml:ro" \
     --workdir /src \
     debian:bullseye-slim bash -euxc '
+        # Debian removed the bullseye security packages from its mirrors. Python 3.9.2 and
+        # pip 20.3.4 are in the main archive.
+        sed -i /debian-security/d /etc/apt/sources.list
         apt-get update -qq
         apt-get install -yqq --no-install-recommends python3-venv >/dev/null
         python3 -m venv /venv
