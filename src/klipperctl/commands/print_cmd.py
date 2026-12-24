@@ -16,9 +16,11 @@ from moonraker_client.helpers import (
     start_print,
 )
 
+from klipperctl import output as output_module
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     format_duration,
     is_json_mode,
@@ -96,7 +98,8 @@ def cancel(ctx: click.Context, yes: bool) -> None:
     try:
         client = get_client(ctx)
 
-        if not yes:
+        question = "Cancel the current print?"
+        if not yes and output_module.has_terminal():
             try:
                 progress = get_print_progress(client)
             except (MoonrakerConnectionError, MoonrakerAuthError):
@@ -104,12 +107,10 @@ def cancel(ctx: click.Context, yes: bool) -> None:
             except MoonrakerError:
                 progress = None  # only used in the question
             if progress:
-                msg = (
+                question = (
                     f"Cancel print of '{progress.filename}' at {progress.progress_pct}% progress?"
                 )
-            else:
-                msg = "Cancel the current print?"
-            click.confirm(msg, abort=True)
+        confirm(question, yes, piped_answer=True)
 
         client.print_cancel()
         if is_json_mode():

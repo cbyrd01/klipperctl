@@ -115,11 +115,9 @@ def _show_health(client: MoonrakerClient) -> None:
 @click.pass_context
 def shutdown(ctx: click.Context, yes: bool) -> None:
     """Shutdown the host operating system."""
-    if not yes:
-        click.confirm(
-            "This will shut down the printer's operating system. Continue?",
-            abort=True,
-        )
+    confirm(
+        "This will shut down the printer's operating system. Continue?", yes, piped_answer=True
+    )
     try:
         client = get_client(ctx)
         client.machine_shutdown()
@@ -137,8 +135,7 @@ def shutdown(ctx: click.Context, yes: bool) -> None:
 @click.pass_context
 def reboot(ctx: click.Context, yes: bool) -> None:
     """Reboot the host operating system."""
-    if not yes:
-        click.confirm("This will reboot the printer's operating system. Continue?", abort=True)
+    confirm("This will reboot the printer's operating system. Continue?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         client.machine_reboot()

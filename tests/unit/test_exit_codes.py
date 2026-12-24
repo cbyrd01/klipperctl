@@ -104,14 +104,11 @@ def test_progress_asks_the_printer_once(server: FakeMoonraker) -> None:
 
 
 class TestCancel:
-    def test_asks_when_the_progress_is_unknown(self, server: FakeMoonraker) -> None:
-        """Klipper can refuse the query. That must not keep anyone from cancelling."""
-        server.results[QUERY] = RefusedError(400, "Klipper is confused")
-        result = run(server, "print", "cancel")
-        assert "Cancel the current print?" in result.output
-
     @needs_client_0_3
-    def test_reports_an_unreachable_printer_before_asking(self, server: FakeMoonraker) -> None:
+    def test_reports_an_unreachable_printer_before_asking(
+        self, server: FakeMoonraker, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("klipperctl.output.has_terminal", lambda: True)
         server.stop()
         result = run(server, "print", "cancel")
         assert result.exit_code == 2

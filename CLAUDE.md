@@ -72,7 +72,7 @@ uv run mypy
 ### Key Patterns
 
 - **Global --json flag**: When set, all commands output JSON to stdout. Errors go to stderr as JSON. Without it, Rich tables and colored output are used.
-- **Exit codes**: 0=success, 1=API error, 2=connection/auth/timeout error, 3=user error, 130=interrupted
+- **Exit codes**: 0=success, 1=API error, declined or interrupted, 2=usage, connection, auth or timeout error, 3=`print start` with a missing file
 - **Client lifecycle**: `get_client(ctx)` in client.py lazily creates and caches a MoonrakerClient on the Click context, with automatic cleanup via `ctx.call_on_close`.
 - **Error handling**: `_handle_error()` in cli.py maps moonraker-client exceptions to exit codes and user-friendly messages. All commands catch specific exceptions `(MoonrakerError, click.Abort, OSError)` and delegate to this function.
 - **Alias expansion**: `AliasGroup.resolve_command()` rewrites top-level shortcuts (e.g., `status` -> `printer status`) before Click resolves the command.
@@ -83,7 +83,7 @@ uv run mypy
 - **Watch loops**: Use `watch_loop(fn, interval)` from output.py for `--watch` polling commands (temps, health, progress). For tail-follow patterns (e.g. `server logs --watch`), use custom append loops instead of `watch_loop` (which clears the screen).
 - **Async/WebSocket commands**: Use `build_async_client(ctx)` from client.py for commands needing WebSocket (e.g. `server console`). Bridge async into Click commands with `asyncio.run()`. Manage client lifecycle with `async with`.
 - **Message filtering**: Use `build_filter()` / `MessageFilter` from filtering.py for `--filter`, `--exclude`, `--exclude-temps` options on log/console commands.
-- **Destructive commands**: Require `--yes` or a confirmation. Restarts, service stops and updates use `confirm()` from output.py, which asks on stderr and refuses without a terminal. The older ones (cancel, delete, shutdown, reboot, reset-totals, power on/off) use `click.confirm`. `emergency-stop` never asks, and gets its client from `get_emergency_client()`, which a broken config file can't hold up.
+- **Destructive commands**: Require `--yes` or a confirmation. All use `confirm()` from output.py, which asks on stderr and, without an answer, refuses with exit code 2. The older ones (cancel, delete, rmdir, shutdown, reboot, reset-totals, power on/off) pass `piped_answer=True`, so `echo y |` keeps working. New commands don't. `emergency-stop` never asks, and gets its client from `get_emergency_client()`, which a broken config file can't hold up.
 - **Secrets**: Pass config data through `hide_secrets()` from output.py before showing it.
 - **Config security**: Config files are written with 0o600 permissions (directory 0o700) since they may contain API keys.
 - **Path validation**: File download operations validate remote filenames and output paths against path traversal.

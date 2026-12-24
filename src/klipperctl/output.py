@@ -163,23 +163,32 @@ def has_terminal() -> bool:
     return sys.stdin is not None and sys.stdin.isatty()
 
 
-def confirm(question: str, yes: bool) -> None:
-    """Ask before a command that interrupts a print or changes the printer's software.
+def confirm(question: str, yes: bool, *, piped_answer: bool = False) -> None:
+    """Ask before a command that deletes, stops or changes something.
 
-    The question goes to stderr, so stdout stays valid JSON. Without a terminal the command
-    is refused, since nobody would see the question.
+    The question goes to stderr, so stdout stays valid JSON. Without an answer the command
+    is refused.
 
     Args:
         question: What the command is about to do.
         yes: The command's ``--yes`` option.
+        piped_answer: Without a terminal, read the answer from stdin. Only for the commands
+            that did so before 0.3.0. The others refuse, and don't wait for a pipe.
     """
     if yes:
         return
-    if not has_terminal():
+    terminal = has_terminal()
+    answer = ""
+    if terminal or (piped_answer and sys.stdin is not None):
+        if terminal or not is_json_mode():
+            click.echo(f"{question} [y/N]: ", nl=False, err=True)
+        answer = sys.stdin.readline()
+        if not terminal and not is_json_mode():
+            click.echo(err=True)  # nobody pressed Enter
+    if not terminal and not answer:
         output_error(f"{question} Add --yes to confirm this without a terminal.", code=2)
         sys.exit(2)
-    click.echo(f"{question} [y/N]: ", nl=False, err=True)
-    if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+    if answer.strip().lower() not in ("y", "yes"):
         raise click.Abort
 
 

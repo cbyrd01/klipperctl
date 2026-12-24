@@ -8,6 +8,7 @@ from moonraker_client.exceptions import MoonrakerError
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     is_json_mode,
     make_table,
@@ -102,8 +103,7 @@ def status(ctx: click.Context, device: str | None, show_all: bool) -> None:
 @click.pass_context
 def on(ctx: click.Context, device: str, yes: bool) -> None:
     """Turn on a power device."""
-    if not yes:
-        click.confirm(f"Turn on device '{device}'?", abort=True)
+    confirm(f"Turn on device '{device}'?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         result = client.power_device_set(device, "on")
@@ -122,8 +122,7 @@ def on(ctx: click.Context, device: str, yes: bool) -> None:
 @click.pass_context
 def off(ctx: click.Context, device: str, yes: bool) -> None:
     """Turn off a power device."""
-    if not yes:
-        click.confirm(f"Turn off device '{device}'?", abort=True)
+    confirm(f"Turn off device '{device}'?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         result = client.power_device_set(device, "off")

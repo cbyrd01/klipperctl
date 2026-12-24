@@ -9,6 +9,7 @@
 - `server config` masks passwords, tokens and the URLs of notifiers, with `--json` too. What to change: read `moonraker.conf` for them, for example with `files download --root config moonraker.conf`.
 - `auth login` shows no part of the token, and `--json` has `username`, `action`, `source` and `stored` (always `false`) in place of the tokens. The help and the output say that nothing is stored. What to change: a script that used the token can get one from `POST /access/login`, or `access_login()` in moonraker-client.
 - These commands ask first: `printer restart`, `printer firmware-restart`, `server restart`, `system service restart`, `system service stop`, `update upgrade`, `update rollback` and `update recover`. Without a terminal and without `--yes` they do nothing and exit with 2. What to change: add `--yes` in scripts, cron jobs and services.
+- `files delete`, `files rmdir`, `history reset-totals`, `power on`, `power off`, `print cancel`, `system shutdown` and `system reboot` name `--yes` and exit with 2 when nobody can answer, for example in cron. They exited with 1. A piped `y` still works. The question goes to stderr, so `--json` leaves only JSON on stdout. What to change: a script that checks for 1 in this case, or reads the question from stdout.
 - `printer emergency-stop` stops at once and never asks. `--yes` is still accepted. What to change: nothing in scripts, but the command no longer waits for a "y".
 
 **Other changes**
