@@ -324,11 +324,10 @@ cat batch.txt | xargs klipperctl queue add
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success |
-| 1 | Moonraker API error |
-| 2 | Connection / auth / timeout error |
-| 3 | User input error |
-| 130 | Interrupted (Ctrl+C) |
+| 0 | Success. Also Ctrl+C while watching, and `files upload --print` when the print was queued |
+| 1 | Moonraker refused or failed the command, a wait timed out, or `files upload --print` uploaded the file but the print didn't start. Also a declined confirmation, and Ctrl+C otherwise |
+| 2 | Wrong usage, such as an unknown option, a missing argument or local file, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
+| 3 | `print start` with a file that isn't on the printer |
 
 ## Global Options
 
