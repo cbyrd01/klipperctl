@@ -608,7 +608,7 @@ klipperctl server info
 
 ### server config
 
-Show the full Moonraker configuration.
+Show the full Moonraker configuration. The values of options that end in `password`, `token`, `secret` or `api_key` are masked, and so are the URLs of `[notifier]` sections. Other options can still hold credentials, so look before you share the output.
 
 ```
 klipperctl server config
@@ -882,7 +882,7 @@ Authentication management.
 
 ### auth login
 
-Log in to Moonraker and show the start of the token. The token is not stored, so later commands still need an API key where Moonraker requires one.
+Check a username and password against Moonraker. Nothing is stored, so later commands are not logged in: they use `--api-key`, `MOONRAKER_API_KEY` or the key saved with `config add-printer`.
 
 ```
 klipperctl auth login [OPTIONS]
@@ -933,7 +933,7 @@ Local CLI configuration. Manages printer profiles stored in `~/.config/klipperct
 
 ### config show
 
-Show the current configuration including all printer profiles.
+Show the current configuration including all printer profiles. API keys are masked, with `--json` too.
 
 ```
 klipperctl config show
@@ -949,7 +949,7 @@ klipperctl config set KEY VALUE
 
 ### config printers
 
-List configured printers with their URLs and which is active.
+List configured printers with their URLs and which is active. With `--json`, API keys are masked.
 
 ```
 klipperctl config printers

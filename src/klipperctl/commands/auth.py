@@ -27,7 +27,11 @@ def auth() -> None:
 @click.option("--password", prompt=True, hide_input=True, help="Password.")
 @click.pass_context
 def login(ctx: click.Context, username: str, password: str) -> None:
-    """Login to the Moonraker server."""
+    """Check a username and password against Moonraker.
+
+    Nothing is stored, so later commands are not logged in. They use --api-key,
+    MOONRAKER_API_KEY or the key saved with 'config add-printer'.
+    """
     try:
         client = get_client(ctx)
         result = client.access_login(username, password)
@@ -35,12 +39,11 @@ def login(ctx: click.Context, username: str, password: str) -> None:
         _handle_error(ctx, e)
 
     if is_json_mode():
-        output_json(result)
+        shown = {key: result.get(key) for key in ("username", "action", "source")}
+        output_json({**shown, "stored": False})
     else:
-        console.print(f"Logged in as {plain(username)}.")
-        token = result.get("token") if isinstance(result, dict) else None
-        if token:
-            console.print(f"[dim]Token: {token[:20]}...[/dim]")
+        console.print(f"Moonraker accepted the login of {plain(username)}.")
+        console.print("The login is not stored. Later commands need an API key if Moonraker asks.")
 
 
 @auth.command()

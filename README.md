@@ -227,7 +227,7 @@ klipperctl power off led_strip
 ### Authentication
 
 ```bash
-klipperctl auth login                     # interactive login
+klipperctl auth login                     # check a username and password, stores nothing
 klipperctl auth login --username admin --password secret
 klipperctl auth logout
 klipperctl auth whoami

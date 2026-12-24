@@ -18,6 +18,7 @@ from klipperctl.filtering import MessageFilter, build_filter
 from klipperctl.output import (
     console,
     format_timestamp,
+    hide_secrets,
     is_json_mode,
     output,
     output_error,
@@ -68,10 +69,10 @@ def info(ctx: click.Context) -> None:
 @server.command()
 @click.pass_context
 def config(ctx: click.Context) -> None:
-    """Show Moonraker configuration."""
+    """Show Moonraker configuration. Passwords, tokens and keys are masked."""
     try:
         client = get_client(ctx)
-        data = client.server_config()
+        data = hide_secrets(client.server_config())
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
 
