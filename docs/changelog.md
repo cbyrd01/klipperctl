@@ -5,9 +5,13 @@
 **Breaking changes**
 
 - `files upload --print` exits with 1 when the print didn't start. A queued print still exits with 0. What to change: a script that only cares about the upload can upload without `--print`, or read `print_started` and `print_queued` from `--json`.
+- `config show --json` and `config printers --json` mask API keys, and so does the table of `config show`, which had the first four characters. What to change: a script that needs a saved key can read `config.toml`. `auth api-key` still shows the key of the server.
+- `server config` masks passwords, tokens and the URLs of notifiers, with `--json` too. What to change: read `moonraker.conf` for them, for example with `files download --root config moonraker.conf`.
+- `auth login` shows no part of the token, and `--json` has `username`, `action`, `source` and `stored` (always `false`) in place of the tokens. The help and the output say that nothing is stored. What to change: a script that used the token can get one from `POST /access/login`, or `access_login()` in moonraker-client.
 
 **Other changes**
 
+- `config set` doesn't repeat the value of a key, token or password.
 - The exit code tables in the README and `docs/CLI.md` match what the program does. They listed 3 for every user error and 130 for Ctrl+C.
 - `print cancel` still asks when Klipper refuses the query for the progress, and reports an unreachable printer before it asks.
 - Python 3.9 is the oldest supported version, for the TUI too. 3.8 is dropped.

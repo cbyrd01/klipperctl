@@ -45,7 +45,7 @@ class TestAuthLogin:
                 catch_exceptions=False,
             )
         assert result.exit_code == 0
-        assert "Logged in" in result.output
+        assert "accepted the login of test" in result.output
 
 
 class TestAuthLogout:

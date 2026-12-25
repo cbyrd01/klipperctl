@@ -7,6 +7,7 @@ import click
 from klipperctl.config import load_config, save_config
 from klipperctl.output import (
     console,
+    hide_secrets,
     is_json_mode,
     make_table,
     output,
@@ -23,8 +24,8 @@ def config_cmd() -> None:
 
 @config_cmd.command()
 def show() -> None:
-    """Show current configuration."""
-    config = load_config()
+    """Show current configuration. API keys are masked."""
+    config = hide_secrets(load_config())
 
     def _human(config: dict) -> None:
         if not config:
@@ -41,10 +42,11 @@ def show() -> None:
             default = config.get("default_printer", "")
             for name, printer in printers.items():
                 is_default = "yes" if name == default else ""
-                key = printer.get("api_key", "")
-                masked = f"{key[:4]}..." if key else ""
                 table.add_row(
-                    plain(name), plain(printer.get("url", "")), plain(masked), is_default
+                    plain(name),
+                    plain(printer.get("url", "")),
+                    plain(printer.get("api_key", "")),
+                    is_default,
                 )
             print_table(table)
 
@@ -60,6 +62,7 @@ def set(key: str, value: str) -> None:
     config[key] = value
     save_config(config)
 
+    value = hide_secrets({key: value})[key]
     if is_json_mode():
         output_json({"key": key, "value": value})
     else:
@@ -69,7 +72,7 @@ def set(key: str, value: str) -> None:
 @config_cmd.command()
 def printers() -> None:
     """List configured printers."""
-    config = load_config()
+    config = hide_secrets(load_config())
     printer_list = config.get("printers", {})
 
     def _human(printers: dict) -> None:

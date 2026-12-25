@@ -40,6 +40,37 @@ def plain(value: object) -> str:
     return escape(printable(value))
 
 
+_SECRET_OPTION = re.compile(r"(password|token|secret|api_?key)$", re.IGNORECASE)
+_MASK = "********"
+
+
+def hide_secrets(data: Any, section: str = "") -> Any:
+    """Copy a config with its keys, tokens and passwords masked.
+
+    A reference such as ``{secrets.mqtt.password}`` is not a secret and stays.
+
+    Args:
+        data: The config, or a part of it.
+        section: Name of the section that ``data`` is in.
+    """
+    if isinstance(data, dict):
+        return {
+            key: _MASK if _is_secret(section, str(key), value) else hide_secrets(value, str(key))
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [hide_secrets(value, section) for value in data]
+    return data
+
+
+def _is_secret(section: str, option: str, value: Any) -> bool:
+    if not isinstance(value, str) or not value or "{secrets." in value:
+        return False
+    # The URL of a notifier contains the credentials of the service.
+    in_notifier_url = option == "url" and section.startswith("notifier ")
+    return in_notifier_url or bool(_SECRET_OPTION.search(option))
+
+
 def format_duration(seconds: float) -> str:
     """Convert seconds to human-readable duration.
 
