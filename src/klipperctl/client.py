@@ -148,7 +148,7 @@ def get_client(ctx: click.Context) -> MoonrakerClient:
 
 
 # Optional components of Moonraker that commands need, and their sections in moonraker.conf.
-_SECTIONS = {"power": "power NAME", "update_manager": "update_manager"}
+_SECTIONS = {"power": "a [power NAME]", "update_manager": "an [update_manager]"}
 
 
 def explain_missing_component(
@@ -168,11 +168,11 @@ def explain_missing_component(
             return None
         if component in failed:
             return f"Moonraker couldn't load its {component} component. See moonraker.log."
-    except (MoonrakerError, OSError, LookupError, TypeError, AttributeError, ValueError):
+    except (MoonrakerError, OSError, LookupError, TypeError, AttributeError):
         return None
     return (
         f"Moonraker's {component} component isn't configured. "
-        f"It needs a [{_SECTIONS[component]}] section in moonraker.conf."
+        f"It needs {_SECTIONS[component]} section in moonraker.conf."
     )
 
 

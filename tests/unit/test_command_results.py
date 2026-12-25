@@ -14,17 +14,12 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import moonraker_client
 import pytest
 from click.testing import CliRunner, Result
 from moonraker_client import JsonRpcError
 
 from klipperctl.cli import cli
 from tests.unit.fake_moonraker import FakeMoonraker, RefusedError
-
-needs_client_0_3 = pytest.mark.skipif(
-    moonraker_client.__version__ < "0.3", reason="fixed in moonraker-client 0.3.0"
-)
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +46,6 @@ def run(server: FakeMoonraker, *args: str, input: str | None = None) -> Result:
 
 
 class TestPower:
-    @needs_client_0_3
     @pytest.mark.parametrize("action", ["on", "off"])
     def test_set(self, server: FakeMoonraker, action: str) -> None:
         server.results["POST /machine/device_power/device"] = {"printer": action}
@@ -59,7 +53,6 @@ class TestPower:
         assert result.exit_code == 0, result.output
         assert server.requests[0][1] == {"device": "printer", "action": action}
 
-    @needs_client_0_3
     def test_shows_the_state_that_the_device_ended_up_in(self, server: FakeMoonraker) -> None:
         server.results["POST /machine/device_power/device"] = {"printer": "error"}
         assert "printer: error" in run(server, "power", "on", "printer", "--yes").stdout
@@ -69,7 +62,6 @@ class TestPower:
         assert "printer: off" in run(server, "power", "status", "printer").stdout
 
 
-@needs_client_0_3
 def test_login(server: FakeMoonraker) -> None:
     server.results["POST /access/login"] = {"username": "me", "token": "t" * 40}
     result = run(server, "auth", "login", "--username", "me", "--password", "secret")
@@ -96,7 +88,6 @@ class TestTemperatures:
         assert set(json.loads(result.stdout)) == set(sensors)
         assert set(server.requests[-1][1]["objects"]) == set(sensors)
 
-    @needs_client_0_3
     @pytest.mark.parametrize("command", [["printer", "temps"], ["print", "progress"]])
     def test_unreachable_printer_is_an_error(
         self, server: FakeMoonraker, command: list[str]
@@ -107,7 +98,6 @@ class TestTemperatures:
         assert result.exit_code == 2
         assert "Cannot connect" in result.stderr
 
-    @needs_client_0_3
     def test_klipper_error(self, server: FakeMoonraker) -> None:
         server.results["POST /printer/objects/query"] = RefusedError(
             503, "Klippy Host not connected"

@@ -86,8 +86,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # Change to main once moonraker-client 0.3.0 is merged there.
-      CLIENT_REF: feat/print-state
+      # A branch, for a change that needs an unmerged one in the client. Otherwise main.
+      CLIENT_REF: main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

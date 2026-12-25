@@ -63,7 +63,7 @@ def status(ctx: click.Context) -> None:
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
 
-    print_state = getattr(st, "print_state", None)  # since moonraker-client 0.3.0
+    print_state = st.print_state
 
     def _human(st: PrinterStatus) -> None:
         state_color = {"ready": "green", "error": "red", "shutdown": "red"}.get(st.state, "yellow")

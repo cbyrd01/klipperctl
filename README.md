@@ -27,7 +27,7 @@ With TUI support (interactive terminal dashboard):
 pip install "klipperctl[tui]"
 ```
 
-**Requires Python 3.9+.**
+**Requires Python 3.9+** and a printer with Moonraker v0.9.0 or newer (`update upgrade` needs v0.10.0). pip installs [moonraker-client](https://pypi.org/project/moonraker-client/) 0.3.0 or newer with it.
 
 For development:
 

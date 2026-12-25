@@ -335,7 +335,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1" },
-    { name = "moonraker-client", specifier = ">=0.2.0" },
+    { name = "moonraker-client", specifier = ">=0.3.0" },
     { name = "rich", specifier = ">=13.0" },
     { name = "textual", marker = "extra == 'tui'", specifier = ">=1.0" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0" },
@@ -605,7 +605,7 @@ wheels = [
 
 [[package]]
 name = "moonraker-client"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx", version = "0.28.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
@@ -614,9 +614,9 @@ dependencies = [
     { name = "websockets", version = "16.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.10.*'" },
     { name = "websockets", version = "17.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ef/cb/bbe02ad6658534d67051b1df891ea6c622af4b0f27857b19fcdcf09d8e4c/moonraker_client-0.2.0.tar.gz", hash = "sha256:0005cdffb37b7af97b8a57aff585ca5ac3078562f7e7b656fe695aa88f6e04cf", size = 171881, upload-time = "2026-04-17T21:29:14.34Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/29/fb/fe2e35670cdc462f741ea42552a07cdb8f8e6985c02176d1071add764f65/moonraker_client-0.3.0.tar.gz", hash = "sha256:aab3bcbb1d8cdce216734f718ad68c91a5bee8e593e0c611cc474c48e1e082d5", size = 280585, upload-time = "2026-12-25T00:47:50.478Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/1b/ba162fe2c0b10b165dfa70c37bca62e5e4b75754fe09625b8e34d2f1721d/moonraker_client-0.2.0-py3-none-any.whl", hash = "sha256:c0185c54e7dd45a8463277de75d9d5cf2c1d5fd30112c5f0123800c707aecbe5", size = 65347, upload-time = "2026-04-17T21:29:13.076Z" },
+    { url = "https://files.pythonhosted.org/packages/42/ce/d73b090c2e8c7b90480b6756ff26df3370d640f38640cbca5b6b92cef78b/moonraker_client-0.3.0-py3-none-any.whl", hash = "sha256:32e58b7477c4baa7b43143a4bed12c30c45e3320277765fa6095cfe1d360cba9", size = 69128, upload-time = "2026-12-25T00:47:49.265Z" },
 ]
 
 [[package]]
