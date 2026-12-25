@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- When Klipper isn't ready, the dashboard says so on its first line until it is, with Klipper's message. After an emergency stop during a print, it used to say "paused" with the old targets, and nothing about the shutdown.
+- In that state, the dashboard and `printer status` call the print "Interrupted", and show targets as "off (was 210)". `printer temps` does that for targets too, and says first why Klipper isn't ready; after a config error it used to print an empty table. `--json` still has Klipper's own values.
+- `printer status` and the TUI work when Klipper sends no values for a heater, for example on a printer without a heated bed or after a config error. `printer status` stopped with a `TypeError` in 0.2.0 and 0.3.0. `printer temps` did in 0.2.0, and showed 0.0°C in 0.3.0; now it leaves the heater out.
+- `--json` leaves such a heater out too. In 0.3.0, `printer status --json` printed it with `null` values, and `printer temps --json` with 0.0. What to change: a script that reads `heater_bed` on a printer without a bed checks first whether it is there.
+
 ## 0.3.0 (2026-12-24)
 
 **Breaking changes**

@@ -127,6 +127,7 @@ def _render_heater_chart(
     *,
     width: int,
     height: int = DEFAULT_CHART_HEIGHT,
+    heaters_off: bool = False,
 ) -> Text:
     """Build a Rich ``Text`` renderable for a single heater chart.
 
@@ -144,12 +145,16 @@ def _render_heater_chart(
     line is drawn first so the current line visually overlays it.
     """
     display_name = _friendly_heater(name)
+    old_target = target if heaters_off else 0.0
+    if heaters_off:
+        target = 0.0
     lo, hi = _compute_bounds(history, target)
 
     # ------- Header -------
     text = Text()
     text.append(f" {display_name:<10}", style="bold")
-    text.append(" " * 3)
+    if old_target <= 0:  # leaves room for the text below
+        text.append(" " * 3)
     current_style = _current_style(current, target)
     if target > 0:
         text.append(f"{current:6.1f}", style=current_style)
@@ -157,6 +162,8 @@ def _render_heater_chart(
         text.append(f"{target:5.1f} °C", style="magenta")
     else:
         text.append(f"{current:6.1f} °C", style="dim")
+        if old_target > 0:
+            text.append(f" off (was {old_target:.0f})", style="dim")
     text.append(f"    [{lo:.0f}-{hi:.0f}]", style="dim")
     text.append("\n")
 
@@ -229,6 +236,7 @@ class HeaterChart(Widget):
         self._max_history = max_history
         self._chart_height = chart_height
         self._history: deque[float] = deque(maxlen=max_history)
+        self._heaters_off = False
 
     @property
     def heater_name(self) -> str:
@@ -238,8 +246,9 @@ class HeaterChart(Widget):
     def history(self) -> list[float]:
         return list(self._history)
 
-    def update_data(self, current: float, target: float) -> None:
+    def update_data(self, current: float, target: float, heaters_off: bool = False) -> None:
         """Append a sample and redraw."""
+        self._heaters_off = heaters_off
         self._history.append(float(current))
         self.current = float(current)
         self.target = float(target)
@@ -260,4 +269,5 @@ class HeaterChart(Widget):
             list(self._history),
             width=width,
             height=self._chart_height,
+            heaters_off=self._heaters_off,
         )

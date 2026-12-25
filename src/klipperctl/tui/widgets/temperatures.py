@@ -55,7 +55,9 @@ class TemperatureWidget(Widget):
         # Extras row for text-only sensors (temperature_sensor, fans).
         yield Label("", id="temp-extras")
 
-    def update_temperatures(self, heaters: dict[str, tuple[float, float]]) -> None:
+    def update_temperatures(
+        self, heaters: dict[str, tuple[float, float]], heaters_off: bool = False
+    ) -> None:
         """Update temperature readings.
 
         Args:
@@ -63,6 +65,7 @@ class TemperatureWidget(Widget):
                 A ``target_temp`` of ``0`` is treated as "no target set"
                 and the heater is rendered as a text row rather than a
                 dedicated chart.
+            heaters_off: Klipper isn't ready. It keeps the targets, but not the power.
         """
         self._heater_data = dict(heaters)
 
@@ -111,7 +114,7 @@ class TemperatureWidget(Widget):
             if chart is None:
                 continue
             current, target = heaters[name]
-            chart.update_data(current, target)
+            chart.update_data(current, target, heaters_off)
 
         # Any heater that used to have a chart but is now missing from
         # the data: leave the chart in place with its last value so the

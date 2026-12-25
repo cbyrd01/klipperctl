@@ -8,7 +8,7 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Label, ProgressBar, Static
 
-from klipperctl.output import ENDED_PRINT, printable
+from klipperctl.output import printable
 
 
 class PrinterStatusWidget(Widget):
@@ -36,6 +36,7 @@ class PrinterStatusWidget(Widget):
     printer_state: reactive[str] = reactive("unknown")
     state_message: reactive[str] = reactive("")
     filename: reactive[str] = reactive("")
+    file_label: reactive[str] = reactive("File")
     progress: reactive[float] = reactive(0.0)
     elapsed: reactive[str] = reactive("--")
     eta: reactive[str] = reactive("--")
@@ -54,6 +55,9 @@ class PrinterStatusWidget(Widget):
             "paused": "yellow",
             "complete": "green",
             "error": "red",
+            "shutdown": "red",
+            "disconnected": "red",
+            "startup": "yellow",
             "standby": "dim",
             "cancelled": "red",
         }
@@ -67,16 +71,17 @@ class PrinterStatusWidget(Widget):
             label.update(Text.assemble("State: ", (printable(f"{value}{msg}"), color)))
         except Exception:
             pass
-        self.watch_filename(self.filename)
 
     def watch_state_message(self, value: str) -> None:
         self.watch_printer_state(self.printer_state)
 
+    def watch_file_label(self, value: str) -> None:
+        self.watch_filename(self.filename)
+
     def watch_filename(self, value: str) -> None:
         try:
             display = value if value else "--"
-            ended = value and self.printer_state in ENDED_PRINT
-            title = "Last print" if ended else "File"
+            title = self.file_label if value else "File"
             self.query_one("#file-value", Label).update(Text(f"{title}: {printable(display)}"))
         except Exception:
             pass
@@ -109,10 +114,12 @@ class PrinterStatusWidget(Widget):
         progress: float,
         elapsed: str,
         eta: str,
+        file_label: str = "File",
     ) -> None:
         """Batch update all status fields."""
         self.printer_state = state
         self.state_message = state_message
+        self.file_label = file_label
         self.filename = filename
         self.progress = progress
         self.elapsed = elapsed

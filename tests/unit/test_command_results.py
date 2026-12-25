@@ -86,7 +86,7 @@ class TestTemperatures:
         server.results["POST /printer/objects/query"] = {"status": sensors}
         result = run(server, "--json", "printer", "temps", "--all")
         assert set(json.loads(result.stdout)) == set(sensors)
-        assert set(server.requests[-1][1]["objects"]) == set(sensors)
+        assert set(server.requests[-1][1]["objects"]) == {*sensors, "webhooks"}
 
     @pytest.mark.parametrize("command", [["printer", "temps"], ["print", "progress"]])
     def test_unreachable_printer_is_an_error(
