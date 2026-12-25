@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any, ClassVar
 
 from textual.app import App, ComposeResult
+from textual.binding import BindingType
 from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import (
@@ -19,11 +20,14 @@ from textual.widgets import (
     Static,
 )
 
+from klipperctl.tui.stop import STOP_BINDING
+
 
 class CommandMenuScreen(Screen):
     """Top-level command menu with all command groups."""
 
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
+    BINDINGS: ClassVar[list[BindingType]] = [
+        STOP_BINDING,
         ("escape", "app.pop_screen", "Back"),
     ]
 
@@ -104,6 +108,8 @@ class CommandMenuScreen(Screen):
 class ConfirmModal(ModalScreen[bool]):
     """Modal confirmation dialog for destructive actions."""
 
+    BINDINGS: ClassVar[list[BindingType]] = [STOP_BINDING]
+
     DEFAULT_CSS = """
     ConfirmModal {
         align: center middle;
@@ -141,6 +147,7 @@ class ConfirmModal(ModalScreen[bool]):
             with Horizontal(id="confirm-buttons"):
                 yield Button("Confirm", variant="error", id="confirm-yes")
                 yield Button("Cancel", variant="primary", id="confirm-no")
+        yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss(event.button.id == "confirm-yes")
@@ -151,6 +158,8 @@ class ConfirmModal(ModalScreen[bool]):
 
 class ResultModal(ModalScreen):
     """Modal screen to display command results."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [STOP_BINDING]
 
     DEFAULT_CSS = """
     ResultModal {
@@ -183,6 +192,7 @@ class ResultModal(ModalScreen):
             yield Static(f"[bold]{self._title}[/bold]")
             yield Static(self._content, markup=False, id="result-content")
             yield Button("Close", variant="primary", id="result-close")
+        yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss()
@@ -194,7 +204,8 @@ class ResultModal(ModalScreen):
 class _BaseCommandScreen(Screen):
     """Base class for command group screens."""
 
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
+    BINDINGS: ClassVar[list[BindingType]] = [
+        STOP_BINDING,
         ("escape", "app.pop_screen", "Back"),
     ]
 
@@ -334,6 +345,8 @@ class _BaseCommandScreen(Screen):
 class SelectionScreen(ModalScreen[str]):
     """Modal screen for selecting from a list of options."""
 
+    BINDINGS: ClassVar[list[BindingType]] = [STOP_BINDING]
+
     DEFAULT_CSS = """
     SelectionScreen {
         align: center middle;
@@ -379,6 +392,7 @@ class SelectionScreen(ModalScreen[str]):
                 ],
                 id="selection-list",
             )
+        yield Footer()
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         item_id = event.item.id or ""
@@ -414,6 +428,8 @@ def _field_id(name: str) -> str:
 
 class InputFormScreen(ModalScreen):
     """Modal form for collecting command arguments."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [STOP_BINDING]
 
     DEFAULT_CSS = """
     InputFormScreen {
@@ -476,6 +492,7 @@ class InputFormScreen(ModalScreen):
             with Horizontal(id="form-buttons"):
                 yield Button("Execute", variant="success", id="form-submit")
                 yield Button("Cancel", variant="primary", id="form-cancel")
+        yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "form-cancel":
@@ -612,7 +629,7 @@ class PrinterCommandScreen(_BaseCommandScreen):
         ("endstops", "Query endstop states"),
         ("restart", "Soft restart Klipper"),
         ("firmware-restart", "Full firmware restart"),
-        ("emergency-stop", "Emergency stop (destructive)"),
+        ("emergency-stop", "Stop the printer at once, without asking (Ctrl+O)"),
     ]
 
     def _run_command(self, cmd_name: str) -> None:
@@ -660,14 +677,10 @@ class PrinterCommandScreen(_BaseCommandScreen):
                 "Firmware Restart",
             )
         elif cmd_name == "emergency-stop":
+            from klipperctl.tui.app import KlipperApp
 
-            def _on_confirm(confirmed: bool) -> None:
-                if confirmed:
-                    self._execute_cli(["printer", "emergency-stop", "--yes"], "Emergency Stop")
-
-            self.app.push_screen(
-                ConfirmModal("Are you sure you want to EMERGENCY STOP?"), _on_confirm
-            )
+            if isinstance(self.app, KlipperApp):
+                self.app.emergency_stop_from_menu()
 
 
 def _build_set_temp_args(values: dict[str, str]) -> list[str] | None:

@@ -8,6 +8,8 @@ import pytest
 
 pytest.importorskip("textual")
 
+from textual.binding import Binding
+
 from klipperctl.tui.app import KlipperApp
 
 
@@ -521,7 +523,7 @@ class TestDashboardEscapeQuit:
     async def test_escape_binding_exists_on_dashboard(self) -> None:
         from klipperctl.tui.screens.dashboard import DashboardScreen
 
-        bindings = [b[0] for b in DashboardScreen.BINDINGS]
+        bindings = [b.key for b in Binding.make_bindings(DashboardScreen.BINDINGS)]
         assert "escape" in bindings
 
     @pytest.mark.asyncio
@@ -529,7 +531,7 @@ class TestDashboardEscapeQuit:
         """Escape on sub-screens should go back, not quit."""
         from klipperctl.tui.screens.commands import CommandMenuScreen
 
-        bindings = {b[0]: b[1] for b in CommandMenuScreen.BINDINGS}
+        bindings = {b.key: b.action for b in Binding.make_bindings(CommandMenuScreen.BINDINGS)}
         assert bindings.get("escape") == "app.pop_screen"
 
 

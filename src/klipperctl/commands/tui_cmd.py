@@ -13,6 +13,8 @@ from klipperctl.client import resolve_connection
 def tui_cmd(ctx: click.Context, printer: str | None) -> None:
     """Launch the interactive terminal dashboard.
 
+    Ctrl+O stops the printer at once, from every screen and without asking.
+
     Requires the 'tui' extra: pip install klipperctl[tui]
     """
     try:

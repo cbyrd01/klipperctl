@@ -49,7 +49,7 @@ The default screen showing real-time printer status:
 │  Elapsed: 1h 23m     │  ▁▂▃▅▆▇█▇▆▅ (trend) │
 │  ETA: 32m            │                      │
 ├──────────────────────┴──────────────────────┤
-│  d Dashboard  c Console  m Commands  q Quit │
+│  ^o EMERGENCY STOP  c Full console  m Comm… │
 └─────────────────────────────────────────────┘
 ```
 
@@ -94,7 +94,7 @@ Nested menu system providing access to all CLI functionality:
 2. Select a specific command from the group's submenu
 3. **Smart selection lists**: Commands that accept filenames, device names, services, etc. fetch the available options from the printer API and present a selection list instead of requiring manual text entry
 4. For commands requiring freeform input (GCode, temperatures, paths), a form dialog appears
-5. Commands that delete, stop or restart something, or change the installed software, show a confirmation dialog
+5. Commands that delete, stop or restart something, or change the installed software, show a confirmation dialog. `emergency-stop` doesn't: it stops the printer at once
 6. Results are displayed in a modal dialog
 
 **Selection lists are used for:**
@@ -105,10 +105,23 @@ Nested menu system providing access to all CLI functionality:
 - Power on/off (fetches power device list)
 - Config remove-printer/use (reads local printer profiles)
 
+## Emergency Stop
+
+`Ctrl+O` stops the printer at once and turns off all heaters. It never asks. It works on every screen, while you type in a text field, while a form or a dialog is open, and while other requests hang. `emergency-stop` in the Printer Control menu does the same.
+
+Each press sends one request, without retries. Holding the key counts as one press. To send another request, wait a second and press again. Pressing quickly several times also sends more than one.
+
+The top of the screen shows the result, over an open dialog too:
+
+- **Sent**: the request is on its way.
+- **Stopped**: Moonraker confirmed the stop. The message goes away after 30 seconds. Klipper needs `firmware-restart` before the next print.
+- **No answer** or **Failed**: the printer may not have stopped. Press `Ctrl+O` again or cut the power. This shows after 5 seconds without an answer. It stays until the next press or a click on it, and changes to "Stopped" if the answer comes late.
+
 ## Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
+| `Ctrl+O` | Emergency stop, from every screen, without asking |
 | `d` | Switch to Dashboard |
 | `c` | Switch to Console |
 | `m` | Switch to Commands menu |
@@ -135,6 +148,7 @@ The TUI is implemented as an isolated package at `src/klipperctl/tui/`:
 tui/
 ├── __init__.py
 ├── app.py              # Main KlipperApp (Textual App subclass)
+├── stop.py             # Emergency stop: key and result message
 ├── screens/
 │   ├── __init__.py
 │   ├── dashboard.py    # Status + temperature dashboard

@@ -29,11 +29,15 @@ console are:
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from textual.app import ComposeResult
+from textual.binding import BindingType
 from textual.screen import Screen
 from textual.widgets import Footer, Header
 
 from klipperctl.filtering import MessageFilter
+from klipperctl.tui.stop import STOP_BINDING
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 
 
@@ -47,7 +51,8 @@ class ConsoleScreen(Screen):
     entries.
     """
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
+        STOP_BINDING,
         ("escape", "app.pop_screen", "Back"),
     ]
 

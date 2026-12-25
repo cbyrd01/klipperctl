@@ -257,6 +257,8 @@ klipperctl --url http://printer:7125 tui
 klipperctl tui --printer myprinter      # use a named profile
 ```
 
+`Ctrl+O` stops the printer at once, from every screen and without asking. The result shows at the top of the screen. If it says that no answer came, press `Ctrl+O` again or cut the power.
+
 The TUI provides:
 - **Dashboard**: Real-time printer status, progress bar, per-heater
   temperature charts, and an embedded gcode console. Each chart

@@ -1031,6 +1031,8 @@ klipperctl tui [OPTIONS]
 |--------|-------------|
 | `--printer TEXT` | Printer profile to connect to |
 
+`Ctrl+O` is the emergency stop. It works on every screen, also while you type or a dialog is open, and never asks. See [TUI.md](TUI.md#emergency-stop).
+
 ---
 
 ## JSON Mode
