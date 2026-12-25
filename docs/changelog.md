@@ -17,6 +17,10 @@
 - Several `server console` sessions can run at once. A refused API key gives a message instead of a traceback.
 - `files upload --print` says when the print was queued or not started.
 - `files download` without `--output` writes only the file to stdout. The progress bar and an extra newline used to end up in it.
+- Text from the printer is shown as it is. Names and messages with brackets, such as `[/home/pi]`, used to vanish or stop the command, and control codes reached the terminal.
+- Printer profiles can have any name. A space or a dot used to break the config file, and with it every later command.
+- Saving the config replaces the file in one step, so a failed write leaves the old one. A config file that can't be read gives a message with its path.
+- `config add-printer` reports the first printer as the default.
 - The message after a timeout says that the printer may still be running the command. It used to suggest trying again.
 
 ## 0.2.1 (unreleased)

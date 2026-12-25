@@ -13,6 +13,7 @@ from klipperctl.output import (
     is_json_mode,
     output,
     output_json,
+    plain,
 )
 
 
@@ -36,7 +37,7 @@ def login(ctx: click.Context, username: str, password: str) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"Logged in as {username}.")
+        console.print(f"Logged in as {plain(username)}.")
         token = result.get("token") if isinstance(result, dict) else None
         if token:
             console.print(f"[dim]Token: {token[:20]}...[/dim]")
@@ -70,7 +71,7 @@ def info(ctx: click.Context) -> None:
 
     def _human(data: dict) -> None:
         for key, value in data.items():
-            console.print(f"  {key}: {value}")
+            console.print(f"  {plain(key)}: {plain(value)}")
 
     output(data, _human)
 
@@ -86,8 +87,8 @@ def whoami(ctx: click.Context) -> None:
         _handle_error(ctx, e)
 
     def _human(data: dict) -> None:
-        console.print(f"  Username:  {data.get('username', '?')}")
-        console.print(f"  Source:    {data.get('source', '?')}")
+        console.print(f"  Username:  {plain(data.get('username', '?'))}")
+        console.print(f"  Source:    {plain(data.get('source', '?'))}")
         created = data.get("created_on")
         if created:
             console.print(f"  Created:   {format_timestamp(created)}")

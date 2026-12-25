@@ -22,6 +22,7 @@ from klipperctl.output import (
     output,
     output_error,
     output_json,
+    plain,
     unwrap_result,
 )
 
@@ -50,16 +51,16 @@ def info(ctx: click.Context) -> None:
 
     def _human(data: dict) -> None:
         console.print("[bold]Moonraker Server[/bold]")
-        console.print(f"  Version:    {data.get('moonraker_version', '?')}")
-        console.print(f"  API Version: {data.get('api_version_string', '?')}")
-        console.print(f"  Klippy:     {data.get('klippy_state', '?')}")
-        console.print(f"  Connected:  {data.get('klippy_connected', '?')}")
+        console.print(f"  Version:    {plain(data.get('moonraker_version', '?'))}")
+        console.print(f"  API Version: {plain(data.get('api_version_string', '?'))}")
+        console.print(f"  Klippy:     {plain(data.get('klippy_state', '?'))}")
+        console.print(f"  Connected:  {plain(data.get('klippy_connected', '?'))}")
         components = data.get("components", [])
         if components:
             console.print(f"  Components: {len(components)}")
         failed = data.get("failed_components", [])
         if failed:
-            console.print(f"  [red]Failed:    {', '.join(failed)}[/red]")
+            console.print(f"  [red]Failed:    {plain(', '.join(failed))}[/red]")
 
     output(data, _human)
 
@@ -77,10 +78,10 @@ def config(ctx: click.Context) -> None:
     def _human(data: dict) -> None:
         config_data = data.get("config", data)
         for section, values in config_data.items():
-            console.print(f"[bold][{section}][/bold]")
+            console.print(f"[bold]{plain(f'[{section}]')}[/bold]")
             if isinstance(values, dict):
                 for key, val in values.items():
-                    console.print(f"  {key} = {val}")
+                    console.print(f"  {plain(key)} = {plain(val)}")
             console.print()
 
     output(data, _human)
@@ -156,7 +157,7 @@ def _print_log_entry(entry: dict) -> None:
     msg = entry.get("message", "")
     time_val = entry.get("time")
     ts = f"[dim]{format_timestamp(time_val)}[/dim] " if time_val else ""
-    console.print(f"{ts}{msg}")
+    console.print(f"{ts}{plain(msg)}")
 
 
 def _logs_tail(
@@ -184,7 +185,7 @@ def _logs_tail(
             if consecutive_failures == _LOGS_TAIL_WARN_AFTER:
                 console.print(
                     f"[yellow]warning:[/yellow] log tail has failed "
-                    f"{consecutive_failures} times in a row: {exc}"
+                    f"{consecutive_failures} times in a row: {plain(exc)}"
                 )
             continue
         consecutive_failures = 0
@@ -248,7 +249,7 @@ async def _console_stream(ctx: click.Context, msg_filter: MessageFilter) -> None
             if is_json_mode():
                 output_json({"message": message, "time": time.time()})
             else:
-                console.print(message)
+                console.print(plain(message))
 
         client.on(NOTIFY_GCODE_RESPONSE, on_gcode_response)
 
@@ -304,10 +305,10 @@ def announcements(ctx: click.Context, include_dismissed: bool) -> None:
         for entry in entries:
             title = entry.get("title", "?")
             dismissed = entry.get("dismissed", False)
-            prefix = "[dim][dismissed][/dim] " if dismissed else ""
-            console.print(f"  {prefix}{title}")
+            prefix = r"[dim]\[dismissed][/dim] " if dismissed else ""
+            console.print(f"  {prefix}{plain(title)}")
             if entry.get("description"):
-                console.print(f"    {entry['description'][:100]}")
+                console.print(f"    {plain(entry['description'][:100])}")
 
     output(entries, _human)
 

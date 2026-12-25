@@ -7,6 +7,7 @@ should go through these helpers to ensure consistent behavior.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -19,8 +20,20 @@ from rich.markup import escape
 from rich.table import Table
 
 # Shared consoles for human-readable output
-console = Console(highlight=False)
-error_console = Console(highlight=False, stderr=True)
+console = Console(highlight=False, emoji=False)
+error_console = Console(highlight=False, emoji=False, stderr=True)
+
+# C0 and C1 control characters except tab and newline, which includes ESC.
+_CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def plain(value: object) -> str:
+    """Prepare text from the printer or the user for ``console.print()`` and tables.
+
+    Rich reads ``[...]`` as markup, and raises on a closing tag such as ``[/home/pi]``.
+    Control characters could move the cursor or change the terminal's state.
+    """
+    return escape(_CONTROL_CHARACTERS.sub("", str(value)))
 
 
 def format_duration(seconds: float) -> str:
@@ -106,7 +119,7 @@ def output_error(message: str, code: int = 1) -> None:
     if json_mode:
         click.echo(json.dumps({"error": message, "code": code}), err=True)
     else:
-        error_console.print(f"[red]Error:[/red] {escape(message)}")
+        error_console.print(f"[red]Error:[/red] {plain(message)}")
 
 
 def make_table(*columns: str, title: str | None = None) -> Table:

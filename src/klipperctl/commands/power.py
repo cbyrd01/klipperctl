@@ -13,6 +13,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
     unwrap_result,
 )
@@ -27,7 +28,7 @@ def _print_state(device: str, result: dict, requested: str) -> None:
     """Print the state that Moonraker reports, which can be "error"."""
     state = result.get(device, requested)
     color = {"on": "green", "off": "red"}.get(state, "yellow")
-    console.print(f"[{color}]{device}: {state}[/{color}]")
+    console.print(f"[{color}]{plain(device)}: {plain(state)}[/{color}]")
 
 
 @power.command("list")
@@ -51,9 +52,9 @@ def list_devices(ctx: click.Context) -> None:
             state = dev.get("status", "?")
             color = "green" if state == "on" else "red" if state == "off" else "yellow"
             table.add_row(
-                dev.get("device", "?"),
-                dev.get("type", "?"),
-                f"[{color}]{state}[/{color}]",
+                plain(dev.get("device", "?")),
+                plain(dev.get("type", "?")),
+                f"[{color}]{plain(state)}[/{color}]",
                 str(dev.get("locked_while_printing", "?")),
             )
         print_table(table)
@@ -90,7 +91,7 @@ def status(ctx: click.Context, device: str | None, show_all: bool) -> None:
         )
         for name, state in states:
             color = "green" if state == "on" else "red" if state == "off" else "yellow"
-            console.print(f"  {name}: [{color}]{state}[/{color}]")
+            console.print(f"  {plain(name)}: [{color}]{plain(state)}[/{color}]")
 
     output(devices, _human)
 

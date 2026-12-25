@@ -15,6 +15,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
     unwrap_result,
 )
@@ -60,8 +61,8 @@ def list_jobs(
         table = make_table("Filename", "Status", "Duration", "Filament", "Date")
         for job in jobs:
             table.add_row(
-                job.get("filename", "?"),
-                job.get("status", "?"),
+                plain(job.get("filename", "?")),
+                plain(job.get("status", "?")),
                 format_duration(job.get("print_duration", 0)),
                 f"{job.get('filament_used', 0) / 1000:.1f}m",
                 format_timestamp(job["start_time"]) if "start_time" in job else "?",
@@ -85,8 +86,8 @@ def show(ctx: click.Context, job_id: str) -> None:
     job = unwrap_result(result, "job")
 
     def _human(job: dict) -> None:
-        console.print(f"[bold]{job.get('filename', '?')}[/bold]")
-        console.print(f"  Status:     {job.get('status', '?')}")
+        console.print(f"[bold]{plain(job.get('filename', '?'))}[/bold]")
+        console.print(f"  Status:     {plain(job.get('status', '?'))}")
         if "start_time" in job:
             console.print(f"  Started:    {format_timestamp(job['start_time'])}")
         if job.get("end_time"):
@@ -98,7 +99,7 @@ def show(ctx: click.Context, job_id: str) -> None:
         if job.get("metadata"):
             meta = job["metadata"]
             if "slicer" in meta:
-                console.print(f"  Slicer:     {meta['slicer']}")
+                console.print(f"  Slicer:     {plain(meta['slicer'])}")
             if "estimated_time" in meta:
                 console.print(f"  Est. Time:  {format_duration(meta['estimated_time'])}")
 

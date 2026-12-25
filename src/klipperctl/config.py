@@ -11,9 +11,13 @@ Config location by platform:
 from __future__ import annotations
 
 import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import IO, Any
+
+import click
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -53,7 +57,10 @@ def load_config() -> dict[str, Any]:
     if not path.exists():
         return {}
     with open(path, "rb") as f:
-        result: dict[str, Any] = tomllib.load(f)
+        try:
+            result: dict[str, Any] = tomllib.load(f)
+        except ValueError as exc:  # invalid TOML or UTF-8
+            raise click.UsageError(f"Cannot read {path}: {exc}") from exc
         return result
 
 
@@ -79,9 +86,16 @@ def save_config(config: dict[str, Any]) -> None:
     path = _config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     _set_restrictive_permissions(path.parent)
-    with open(path, "w") as f:
-        _write_toml(f, config)
-    _set_restrictive_permissions(path)
+    path = path.resolve()  # keep a symlink, and replace what it points to
+    # mkstemp() creates the file with mode 0o600.
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".config-")
+    try:
+        with open(fd, "w", encoding="utf-8") as f:
+            _write_toml(f, config)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
 
 
 def _write_toml(f: IO[str], data: dict[str, Any], prefix: str = "") -> None:
@@ -91,11 +105,16 @@ def _write_toml(f: IO[str], data: dict[str, Any], prefix: str = "") -> None:
         if isinstance(value, dict):
             tables[key] = value
         else:
-            f.write(f"{key} = {_toml_value(value)}\n")
+            f.write(f"{_toml_key(key)} = {_toml_value(value)}\n")
     for key, value in tables.items():
-        full_key = f"{prefix}{key}" if not prefix else f"{prefix}.{key}"
+        full_key = f"{prefix}.{_toml_key(key)}" if prefix else _toml_key(key)
         f.write(f"\n[{full_key}]\n")
         _write_toml(f, value, full_key)
+
+
+def _toml_key(key: str) -> str:
+    """Quote a key unless it is a bare key."""
+    return key if re.fullmatch(r"[A-Za-z0-9_-]+", key) else _toml_value(key)
 
 
 def _toml_value(value: Any) -> str:
@@ -108,6 +127,7 @@ def _toml_value(value: Any) -> str:
         return str(value)
     if isinstance(value, str):
         escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        escaped = re.sub(r"[\x00-\x1f\x7f]", lambda m: f"\\u{ord(m[0]):04x}", escaped)
         return f'"{escaped}"'
     if isinstance(value, list):
         items = ", ".join(_toml_value(v) for v in value)

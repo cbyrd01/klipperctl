@@ -11,6 +11,7 @@ from klipperctl.output import (
     make_table,
     output,
     output_json,
+    plain,
     print_table,
 )
 
@@ -32,7 +33,7 @@ def show() -> None:
             )
             return
         if "default_printer" in config:
-            console.print(f"  Default printer: {config['default_printer']}")
+            console.print(f"  Default printer: {plain(config['default_printer'])}")
         printers = config.get("printers", {})
         if printers:
             console.print()
@@ -42,7 +43,9 @@ def show() -> None:
                 is_default = "yes" if name == default else ""
                 key = printer.get("api_key", "")
                 masked = f"{key[:4]}..." if key else ""
-                table.add_row(name, printer.get("url", ""), masked, is_default)
+                table.add_row(
+                    plain(name), plain(printer.get("url", "")), plain(masked), is_default
+                )
             print_table(table)
 
     output(config, _human)
@@ -60,7 +63,7 @@ def set(key: str, value: str) -> None:
     if is_json_mode():
         output_json({"key": key, "value": value})
     else:
-        console.print(f"Set {key} = {value}")
+        console.print(f"Set {plain(key)} = {plain(value)}")
 
 
 @config_cmd.command()
@@ -77,7 +80,7 @@ def printers() -> None:
         table = make_table("Name", "URL", "Default")
         for name, printer in printers.items():
             is_default = "[green]* active[/green]" if name == default else ""
-            table.add_row(name, printer.get("url", ""), is_default)
+            table.add_row(plain(name), plain(printer.get("url", "")), is_default)
         print_table(table)
 
     output(printer_list, _human)
@@ -95,15 +98,16 @@ def add_printer(name: str, url: str, api_key: str | None, set_default: bool) -> 
     printers[name] = {"url": url}
     if api_key:
         printers[name]["api_key"] = api_key
-    if set_default or not config.get("default_printer"):
+    is_default = set_default or not config.get("default_printer")
+    if is_default:
         config["default_printer"] = name
     save_config(config)
 
     if is_json_mode():
-        output_json({"name": name, "url": url, "default": set_default})
+        output_json({"name": name, "url": url, "default": is_default})
     else:
-        console.print(f"Added printer '{name}' at {url}")
-        if set_default or not config.get("default_printer"):
+        console.print(f"Added printer '{plain(name)}' at {plain(url)}")
+        if is_default:
             console.print("Set as default printer.")
 
 
@@ -123,7 +127,7 @@ def remove_printer(name: str) -> None:
     if is_json_mode():
         output_json({"removed": name})
     else:
-        console.print(f"Removed printer '{name}'.")
+        console.print(f"Removed printer '{plain(name)}'.")
 
 
 @config_cmd.command()
@@ -143,4 +147,4 @@ def use(name: str) -> None:
         output_json({"active_printer": name})
     else:
         url = printers[name].get("url", "")
-        console.print(f"Switched to '{name}' ({url})")
+        console.print(f"Switched to '{plain(name)}' ({plain(url)})")
