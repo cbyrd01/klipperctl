@@ -136,13 +136,17 @@ These options apply to all commands and must appear before the command name.
 
 **API key:** `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY` > key of the profile with the same URL. A saved key is only sent to the URL it was saved with. `MOONRAKER_API_KEY` is not sent to a `--printer` profile, unless `MOONRAKER_URL` is the URL of that profile.
 
+## Confirmation
+
+`printer restart`, `printer firmware-restart`, `server restart`, `system service restart`, `system service stop`, `update upgrade`, `update rollback` and `update recover` ask first. `--yes` skips the question. The question goes to stderr, so stdout stays valid JSON with `--json`. Without a terminal and without `--yes` they do nothing and exit with 2.
+
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
 | 0 | Success. Also Ctrl+C while watching, and `files upload --print` when the print was queued |
 | 1 | Moonraker refused or failed the command, a wait timed out, or `files upload --print` uploaded the file but the print didn't start. Also a declined confirmation, and Ctrl+C otherwise |
-| 2 | Wrong usage, such as an unknown option, a missing argument or local file, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
+| 2 | Wrong usage, such as an unknown option, a missing argument or local file, a missing `--yes` without a terminal, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
 | 3 | `print start` with a file that isn't on the printer |
 
 ---
@@ -267,8 +271,12 @@ klipperctl printer endstops
 Soft restart Klipper.
 
 ```
-klipperctl printer restart
+klipperctl printer restart [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--yes` | Skip confirmation prompt |
 
 ### printer firmware-restart
 
@@ -282,10 +290,11 @@ klipperctl printer firmware-restart [OPTIONS]
 |--------|-------------|
 | `--wait / --no-wait` | Wait for ready state (default: wait) |
 | `--timeout FLOAT` | Max wait time in seconds (default: 30.0) |
+| `--yes` | Skip confirmation prompt |
 
 ### printer emergency-stop
 
-Emergency stop the printer. All heaters will be immediately disabled.
+Stop the printer at once, without asking. Turns off all heaters. With `--url` or `MOONRAKER_URL`, it works even when the config file can't be read.
 
 ```
 klipperctl printer emergency-stop [OPTIONS]
@@ -293,7 +302,7 @@ klipperctl printer emergency-stop [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--yes` | Skip confirmation prompt |
+| `--yes` | Accepted for older scripts. Has no effect |
 
 ---
 
@@ -619,8 +628,12 @@ klipperctl server config
 Restart the Moonraker server.
 
 ```
-klipperctl server restart
+klipperctl server restart [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--yes` | Skip confirmation prompt |
 
 ### server logs
 
@@ -749,16 +762,24 @@ klipperctl system services
 Restart a system service.
 
 ```
-klipperctl system service restart SERVICE
+klipperctl system service restart SERVICE [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--yes` | Skip confirmation prompt |
 
 ### system service stop
 
 Stop a system service.
 
 ```
-klipperctl system service stop SERVICE
+klipperctl system service stop SERVICE [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--yes` | Skip confirmation prompt |
 
 ### system service start
 
@@ -809,14 +830,19 @@ klipperctl update upgrade [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--name TEXT` | Specific component (default: all) |
+| `--yes` | Skip confirmation prompt |
 
 ### update rollback
 
 Rollback a component to its previous version.
 
 ```
-klipperctl update rollback NAME
+klipperctl update rollback NAME [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--yes` | Skip confirmation prompt |
 
 ### update recover
 
@@ -829,6 +855,7 @@ klipperctl update recover NAME [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--hard` | Hard recovery mode |
+| `--yes` | Skip confirmation prompt |
 
 ---
 

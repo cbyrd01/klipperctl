@@ -142,7 +142,7 @@ class TestServerConfig:
 
 class TestServerRestart:
     def test_restart(self) -> None:
-        result = _invoke(["server", "restart"])
+        result = _invoke(["server", "restart", "--yes"])
         assert result.exit_code == 0
 
 
@@ -252,7 +252,7 @@ class TestSystemServices:
 class TestSystemServiceRestart:
     def test_restart(self) -> None:
         mock = _mock_client()
-        result = _invoke(["system", "service", "restart", "klipper"], mock)
+        result = _invoke(["system", "service", "restart", "klipper", "--yes"], mock)
         assert result.exit_code == 0
         mock.machine_services_restart.assert_called_once_with("klipper")
 
@@ -284,19 +284,19 @@ class TestUpdateStatus:
 
 class TestUpdateUpgrade:
     def test_upgrade(self) -> None:
-        result = _invoke(["update", "upgrade"])
+        result = _invoke(["update", "upgrade", "--yes"])
         assert result.exit_code == 0
 
 
 class TestUpdateRollback:
     def test_rollback_passes_name(self) -> None:
         client = _mock_client()
-        result = _invoke(["update", "rollback", "klipper"], mock_client=client)
+        result = _invoke(["update", "rollback", "klipper", "--yes"], mock_client=client)
         assert result.exit_code == 0
         client.machine_update_rollback.assert_called_once_with("klipper")
 
     def test_rollback_json(self) -> None:
-        result = _invoke(["--json", "update", "rollback", "moonraker"])
+        result = _invoke(["--json", "update", "rollback", "moonraker", "--yes"])
         assert result.exit_code == 0
 
 

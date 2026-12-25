@@ -16,6 +16,7 @@ from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.filtering import MessageFilter, build_filter
 from klipperctl.output import (
+    confirm,
     console,
     format_timestamp,
     hide_secrets,
@@ -89,9 +90,11 @@ def config(ctx: click.Context) -> None:
 
 
 @server.command()
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def restart(ctx: click.Context) -> None:
+def restart(ctx: click.Context, yes: bool) -> None:
     """Restart the Moonraker server."""
+    confirm("Restart Moonraker? Commands fail until it is back.", yes)
     try:
         client = get_client(ctx)
         client.server_restart()

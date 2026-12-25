@@ -8,6 +8,7 @@ from moonraker_client.exceptions import MoonrakerError
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     is_json_mode,
     make_table,
@@ -72,9 +73,12 @@ def status(ctx: click.Context, refresh: bool) -> None:
 
 @update.command()
 @click.option("--name", help="Specific component to upgrade (default: all).")
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def upgrade(ctx: click.Context, name: str | None) -> None:
+def upgrade(ctx: click.Context, name: str | None, yes: bool) -> None:
     """Upgrade software."""
+    what = f"'{name}'" if name else "all components"
+    confirm(f"Upgrade {what}? The affected services restart.", yes)
     try:
         client = get_client(ctx)
         if not is_json_mode():
@@ -92,9 +96,11 @@ def upgrade(ctx: click.Context, name: str | None) -> None:
 
 @update.command()
 @click.argument("name")
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def rollback(ctx: click.Context, name: str) -> None:
+def rollback(ctx: click.Context, name: str, yes: bool) -> None:
     """Rollback to previous version."""
+    confirm(f"Roll '{name}' back to its previous version?", yes)
     try:
         client = get_client(ctx)
         result = client.machine_update_rollback(name)
@@ -110,9 +116,11 @@ def rollback(ctx: click.Context, name: str) -> None:
 @update.command()
 @click.argument("name")
 @click.option("--hard", is_flag=True, help="Hard recovery mode.")
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def recover(ctx: click.Context, name: str, hard: bool) -> None:
+def recover(ctx: click.Context, name: str, hard: bool, yes: bool) -> None:
     """Recover a corrupt repo."""
+    confirm(f"Recover '{name}'? This discards local changes to its files.", yes)
     try:
         client = get_client(ctx)
         result = client.machine_update_recover(name, hard=hard)

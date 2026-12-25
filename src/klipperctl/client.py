@@ -119,6 +119,7 @@ def resolve_connection(
 def build_client(ctx: click.Context) -> MoonrakerClient:
     """Build a synchronous MoonrakerClient from the current Click context."""
     url, api_key, timeout = resolve_connection(ctx)
+    ctx.ensure_object(dict)["url"] = url
     return MoonrakerClient(base_url=url, api_key=api_key, timeout=timeout)
 
 
@@ -143,3 +144,26 @@ def get_client(ctx: click.Context) -> MoonrakerClient:
         ctx.call_on_close(client.close)
     result: MoonrakerClient = ctx.obj["client"]
     return result
+
+
+def get_emergency_client(ctx: click.Context) -> MoonrakerClient:
+    """Get the client for an emergency stop.
+
+    A config file that can't be read doesn't matter if --url or MOONRAKER_URL names the printer.
+    """
+    try:
+        return get_client(ctx)
+    except Exception:
+        root = ctx.find_root()
+        url = root.params.get("url")
+        from_flag = root.get_parameter_source("url") is ParameterSource.COMMANDLINE
+        if not url or (root.params.get("printer") and not from_flag):
+            raise
+        client = MoonrakerClient(
+            base_url=url,
+            api_key=root.params.get("api_key"),
+            timeout=root.params.get("timeout", 30.0),
+        )
+        ctx.ensure_object(dict).update(client=client, url=url)
+        ctx.call_on_close(client.close)
+        return client

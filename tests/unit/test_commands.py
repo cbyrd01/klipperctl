@@ -180,7 +180,7 @@ class TestPrinterEndstops:
 class TestPrinterRestart:
     def test_restart(self) -> None:
         mock = _mock_client()
-        result = _invoke(["printer", "restart"], mock)
+        result = _invoke(["printer", "restart", "--yes"], mock)
         assert result.exit_code == 0
         mock.printer_restart.assert_called_once()
 

@@ -10,6 +10,7 @@ from moonraker_client.helpers import get_system_health
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     format_bytes,
     format_duration,
@@ -186,9 +187,11 @@ def service_group() -> None:
 
 @service_group.command()
 @click.argument("service")
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def restart(ctx: click.Context, service: str) -> None:
+def restart(ctx: click.Context, service: str, yes: bool) -> None:
     """Restart a system service."""
+    confirm(f"Restart the service '{service}'?", yes)
     try:
         client = get_client(ctx)
         client.machine_services_restart(service)
@@ -203,9 +206,11 @@ def restart(ctx: click.Context, service: str) -> None:
 
 @service_group.command()
 @click.argument("service")
+@click.option("--yes", is_flag=True, help="Skip confirmation prompt.")
 @click.pass_context
-def stop(ctx: click.Context, service: str) -> None:
+def stop(ctx: click.Context, service: str, yes: bool) -> None:
     """Stop a system service."""
+    confirm(f"Stop the service '{service}'?", yes)
     try:
         client = get_client(ctx)
         client.machine_services_stop(service)
