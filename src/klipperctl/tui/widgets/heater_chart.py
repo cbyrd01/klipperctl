@@ -168,11 +168,12 @@ def friendly_name(name: str) -> str:
     return printable(name)
 
 
-def line_style(temperature: float, target: float) -> str:
+def line_style(temperature: float | None, target: float) -> str:
     """Green at the target, yellow on the way, cyan without one."""
     if target <= 0:
         return "cyan"
-    return "bold green" if abs(temperature - target) < 3 else "bold yellow"
+    at_target = temperature is not None and abs(temperature - target) < 3
+    return "bold green" if at_target else "bold yellow"
 
 
 def _trend(samples: list[Sample]) -> float:
@@ -188,7 +189,7 @@ def _trend(samples: list[Sample]) -> float:
 
 def reading(
     label: str,
-    temperature: float,
+    temperature: float | None,
     target: float | None,
     *,
     samples: list[Sample],
@@ -197,9 +198,10 @@ def reading(
 ) -> Text:
     """One line with the numbers, and as many details as fit.
 
-    ``target`` is 0 for a heater that is off, and None for a sensor.
+    ``temperature`` is None before the first measurement. ``target`` is 0 for a heater that is
+    off, and None for a sensor.
     """
-    number = f" {temperature:5.1f} °C"
+    number = "  --.- °C" if temperature is None else f" {temperature:5.1f} °C"
     if len(label) + len(number) > width:
         label = label[: max(0, width - len(number) - 1)] + "…"
     active = target if target and not heaters_off else 0.0
@@ -209,10 +211,11 @@ def reading(
     details: list[Cell] = []
     if active:
         details.append((f"target {active:.0f}", "magenta"))
-        details.append((f"{temperature - active:+.1f}", ""))
+        if temperature is not None:
+            details.append((f"{temperature - active:+.1f}", ""))
     elif target is not None:
         details.append((f"off (was {target:.0f})" if target else "off", "dim"))
-    trend = _trend(samples)
+    trend = _trend(samples) if temperature is not None else 0.0
     if target is not None and abs(trend) >= 0.1:
         details.append((f"{trend:+.1f}/s", ""))
     for detail, style in details:

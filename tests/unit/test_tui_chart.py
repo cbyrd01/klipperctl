@@ -87,6 +87,56 @@ class TestHistory:
         history.load(NOW, {"x": {"temperatures": [1.0, None, 3.0], "targets": [None]}})
         assert [s.time - NOW for s in history.samples("x")] == [-2, 0]
 
+    def test_zero_is_no_measurement(self) -> None:
+        """Klipper reports exactly 0.0 until a heater or sensor has its first measurement."""
+        history = TemperatureHistory()
+        history.add(NOW, {"extruder": (None, 0.0)})
+        assert history.samples("extruder") == []
+        history.load(NOW, {"extruder": {"temperatures": [195.0, 0.0, 0.0, 190.0]}})
+        assert [s.temperature for s in history.samples("extruder")] == [195.0, 190.0]
+
+
+def store_of(**heaters: tuple[list[float], list[float]]) -> dict[str, dict[str, list[float]]]:
+    """A temperature store from ``(targets, powers)``."""
+    return {
+        name: {"temperatures": [50.0] * len(targets), "targets": targets, "powers": powers}
+        for name, (targets, powers) in heaters.items()
+    }
+
+
+class TestLoadAfterAStop:
+    """Klipper keeps the targets after an emergency stop, but sets the power to 0."""
+
+    def targets(self, store: dict[str, dict[str, list[float]]], name: str) -> list[float]:
+        history = TemperatureHistory()
+        history.load(NOW, store, stopped=True)
+        return [s.target for s in history.samples(name)]
+
+    def test_target_ends_with_the_power(self) -> None:
+        store = store_of(extruder=([200.0] * 5, [0.4, 0.0, 0.4, 0.0, 0.0]))
+        assert self.targets(store, "extruder") == [200, 200, 200, 0, 0]
+
+    def test_the_heater_that_was_on_last_marks_the_stop(self) -> None:
+        """The bed was above its target, so its power was 0 before the stop too."""
+        store = store_of(
+            extruder=([200.0] * 5, [0.4, 0.4, 0.4, 0.0, 0.0]),
+            heater_bed=([60.0] * 5, [0.0] * 5),
+        )
+        assert self.targets(store, "heater_bed") == [60, 60, 60, 0, 0]
+
+    def test_no_target_when_the_stop_is_not_in_the_store(self) -> None:
+        """Without measurements, Klipper doesn't update the power either."""
+        store = store_of(
+            extruder=([200.0] * 3, [0.4] * 3), heater_bed=([60.0, 60.0, 0.0], [0.4, 0.4, 0.0])
+        )
+        assert self.targets(store, "extruder") == [0, 0, 0]
+        assert self.targets(store, "heater_bed") == [60, 60, 0]
+
+    def test_power_does_not_matter_while_klipper_is_ready(self) -> None:
+        history = TemperatureHistory()
+        history.load(NOW, store_of(extruder=([200.0] * 3, [0.0] * 3)))
+        assert [s.target for s in history.samples("extruder")] == [200, 200, 200]
+
 
 class TestScale:
     @pytest.mark.parametrize(
@@ -209,6 +259,11 @@ class TestText:
         samples = [Sample(NOW - s, 150 - 1.3 * s, 210.0) for s in range(20, -1, -2)]
         text = reading("Hotend", 150.0, 210.0, samples=samples, width=width)
         assert text.plain == expected
+
+    def test_reading_without_a_measurement(self) -> None:
+        samples = [Sample(NOW - s, 150 - 1.3 * s, 210.0) for s in range(20, -1, -2)]
+        text = reading("Hotend", None, 210.0, samples=samples, width=60)
+        assert text.plain == "Hotend  --.- °C  target 210"
 
     def test_reading_without_a_trend(self) -> None:
         text = reading("Hotend", 210.0, 210.0, samples=steady(210.0), width=60)

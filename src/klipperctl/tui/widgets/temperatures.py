@@ -7,7 +7,7 @@ from typing import NamedTuple
 from rich.text import Text
 from textual.widget import Widget
 
-from klipperctl.tui.history import TemperatureHistory
+from klipperctl.tui.history import Reading, TemperatureHistory
 from klipperctl.tui.widgets.heater_chart import (
     Scale,
     friendly_name,
@@ -23,7 +23,7 @@ _HEATERS = ("extruder", "heater_bed", "heater_generic")
 _MIN_ROWS, _MAX_ROWS = 5, 11  # odd, so that the middle of the scale has a row
 _MIN_WIDTH = 28
 
-Readings = dict[str, "tuple[float, float | None]"]
+Readings = dict[str, Reading]
 
 
 class Plan(NamedTuple):
@@ -84,8 +84,9 @@ class TemperatureWidget(Widget):
         """Show new readings.
 
         Args:
-            heaters: ``(temperature, target)`` by Klipper's name. The target is 0 for a
-                heater that is off, and None for a sensor.
+            heaters: ``(temperature, target)`` by Klipper's name. The temperature is None
+                before the first measurement. The target is 0 for a heater that is off, and
+                None for a sensor.
             heaters_off: Klipper isn't ready. It keeps the targets, but not the power.
             history: The samples for the charts.
             now: The time at the right edge of the charts.
@@ -132,9 +133,11 @@ class TemperatureWidget(Widget):
             )
             if name in plan.charts:
                 values = [s.temperature for s in samples]
+                if temperature is not None:
+                    values.append(temperature)
                 active = self._target(name)
                 low, high = self._scales.setdefault(name, Scale()).update(
-                    self._now, [*values, temperature], active
+                    self._now, values, active
                 )
                 style = line_style(temperature, active)
                 chart = render_chart(
@@ -143,7 +146,9 @@ class TemperatureWidget(Widget):
                 lines.extend(chart.split("\n"))
                 if plan.blank_lines:
                     lines.append(Text())
-        if len(lines) > height > 0:
+        if height == 1:
+            del lines[1:]
+        elif len(lines) > height > 0:
             hidden = len(lines) - height + 1
             lines[height - 1 :] = [Text(f"… {hidden} more", style="dim")]
         return Text("\n").join(lines)

@@ -279,3 +279,44 @@ async def test_target_ends_when_klipper_shuts_down(server: FakeMoonraker) -> Non
         }
         await shows(app, "off (was 210)", "off (was 60)")
         assert app._history.samples("extruder")[-1].target == 0
+
+
+async def test_no_line_to_zero_after_a_restart(server: FakeMoonraker) -> None:
+    """Klipper is ready before the first measurement, and reports 0.0 until then."""
+    status = server.results[QUERY]["status"]
+    server.results[STORE] = {
+        name: {"temperatures": [195.0] * 300 + [0.0, 0.0], "targets": [0.0] * 302}
+        for name in ("extruder", "heater_bed")
+    }
+    status["extruder"] = status["heater_bed"] = heater(0.0, 0.0)
+    app = make_app(server)
+    async with app.run_test(size=LARGE) as pilot:
+        await shows(app, "Hotend  --.- °C  off", "Bed     --.- °C  off")
+        assert await until(lambda: len(app._history.samples("extruder")) == 300)
+        status["extruder"] = heater(194.0, 0.0)
+        text = await shows(app, "Hotend 194.0 °C  off", "Bed     --.- °C  off")
+        await pilot.pause(0.3)
+        assert min(s.temperature for s in app._history.samples("extruder")) == 194.0
+        assert not any(line.startswith("0 ┤") for line in panel(app))
+        assert "/s" not in text
+
+
+async def test_target_ends_at_a_stop_before_the_start(server: FakeMoonraker) -> None:
+    server.results[QUERY]["status"]["webhooks"] = {"state": "shutdown", "state_message": ""}
+    for sensor in server.results[STORE].values():
+        sensor["powers"][-120:] = [0.0] * 120
+    app = make_app(server)
+    async with app.run_test(size=LARGE):
+        await shows(app, "off (was 210)")
+        assert await until(lambda: len(app._history.samples("extruder")) > 600)
+        samples = app._history.samples("extruder")
+        last = max(s.time for s in samples if s.target)
+        assert 118 <= samples[-1].time - last <= 126
+
+
+async def test_one_row_shows_the_hotend(server: FakeMoonraker) -> None:
+    """It used to say only that there is more."""
+    app = make_app(server)
+    async with app.run_test(size=(80, 14)):
+        text = await shows(app, "Hotend 210.1 °C  target 210")
+        assert "more" not in text

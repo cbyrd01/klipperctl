@@ -17,7 +17,7 @@ from textual.binding import BindingType
 from textual.worker import Worker, WorkerState
 
 from klipperctl.output import KLIPPER_READY
-from klipperctl.tui.history import TemperatureHistory
+from klipperctl.tui.history import UNMEASURED, Reading, TemperatureHistory
 from klipperctl.tui.stop import STOP_BINDING, STOP_KEY_NAME, PressFilter, StopMessage
 
 # Textual 1.0, the oldest supported version, always reads notifications as markup.
@@ -70,14 +70,17 @@ def _klipper_problem(client: Any) -> dict[str, str] | None:
     return {"state": str(state), "state_message": str(message or "")}
 
 
-def _readings(data: dict[str, Any]) -> dict[str, tuple[float, float | None]]:
-    """``(temperature, target)`` of every heater and sensor. A sensor has no target."""
+def _readings(data: dict[str, Any]) -> dict[str, Reading]:
+    """The values of every heater and sensor."""
     readings = {}
     for name, values in data.items():
         # Klipper answers null for a heater that it doesn't have.
         if isinstance(values, dict) and values.get("temperature") is not None:
-            target = values.get("target")
-            readings[name] = (float(values["temperature"]), None if target is None else target)
+            temperature = float(values["temperature"])
+            readings[name] = (
+                None if temperature == UNMEASURED else temperature,
+                values.get("target"),
+            )
     return readings
 
 
@@ -379,9 +382,7 @@ class KlipperApp(App):
         self._record_temperatures(now, heaters, state)
         self._update_dashboard(data, heaters, state != KLIPPER_READY, now)
 
-    def _record_temperatures(
-        self, now: float, heaters: dict[str, tuple[float, float | None]], state: str
-    ) -> None:
+    def _record_temperatures(self, now: float, heaters: dict[str, Reading], state: str) -> None:
         """Keep the values for the charts, also while another screen is open."""
         since, self._last_answer = self._last_answer, now
         became_ready = state == KLIPPER_READY != self._klipper_state
@@ -413,7 +414,8 @@ class KlipperApp(App):
             store = await asyncio.to_thread(_fetch)
             if store:
                 self._history_loaded = True
-                self._history.load(time.time(), store, since)
+                stopped = self._klipper_state == "shutdown"
+                self._history.load(time.time(), store, since, stopped)
 
         self.run_worker(_worker, group="temperature_store")
 
@@ -453,7 +455,7 @@ class KlipperApp(App):
     def _update_dashboard(
         self,
         data: dict[str, Any],
-        heaters: dict[str, tuple[float, float | None]],
+        heaters: dict[str, Reading],
         heaters_off: bool,
         now: float,
     ) -> None:

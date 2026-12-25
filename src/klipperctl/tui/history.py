@@ -3,15 +3,24 @@
 from __future__ import annotations
 
 import math
+import sys
 from collections import deque
 from collections.abc import Mapping
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Optional
 
 #: Seconds that the charts show.
 WINDOW = 600.0
 
+#: Klipper's temperature of a heater or sensor before the first measurement. It says that it
+#: is ready up to a second or so earlier.
+UNMEASURED = 0.0
+
 # The oldest column needs the sample before it, to draw the line up to the edge.
 _KEEP = WINDOW + 30
+
+
+#: ``(temperature, target)``. No temperature: not measured yet. No target: a sensor.
+Reading = tuple[Optional[float], Optional[float]]
 
 
 class Sample(NamedTuple):
@@ -30,9 +39,11 @@ class TemperatureHistory:
         """The samples of a heater or sensor, oldest first."""
         return list(self._samples.get(name, ()))
 
-    def add(self, now: float, readings: Mapping[str, tuple[float, float | None]]) -> None:
+    def add(self, now: float, readings: Mapping[str, Reading]) -> None:
         """Add the ``(temperature, target)`` of one poll."""
         for name, (temperature, target) in readings.items():
+            if temperature is None:
+                continue
             samples = self._samples.setdefault(name, deque())
             while samples and samples[-1].time > now:  # the clock was set back
                 samples.pop()
@@ -40,22 +51,28 @@ class TemperatureHistory:
             while samples[0].time < now - _KEEP:
                 samples.popleft()
 
-    def load(self, now: float, store: Any, since: float = 0.0) -> None:
+    def load(self, now: float, store: Any, since: float = 0.0, stopped: bool = False) -> None:
         """Take over an answer of ``/server/temperature_store``, received at ``now``.
 
         It has one value per second. They fill the time between ``since``, the last answer
         before a gap, and our next own sample. Our own samples are better: Moonraker repeats
-        the last values while Klipper is gone, and has the targets even when Klipper has shut
-        down and the heaters are off.
+        the last values while Klipper is gone.
+
+        ``stopped``: Klipper has shut down. It keeps the targets, and so does the store, but the
+        heaters are off. Their targets end where the power went to 0, or are left out if the
+        store doesn't show that.
         """
         if not isinstance(store, dict):
             return
+        off = _seconds_without_power(store) if stopped else 0
         for name, sensor in store.items():
             values = sensor.get("temperatures") if isinstance(sensor, dict) else None
             if not isinstance(values, list):
                 continue
-            targets = sensor.get("targets")
-            loaded = _parse(now, values, targets if isinstance(targets, list) else [])
+            targets = _list(sensor, "targets")
+            if off and targets and targets[-1]:
+                targets = [*targets[:-off], *[0.0] * min(off, len(targets))]
+            loaded = _parse(now, values, targets)
             known = self._samples.get(name, ())
             before = [sample for sample in known if sample.time <= since]
             after = [sample for sample in known if sample.time > since]
@@ -64,12 +81,34 @@ class TemperatureHistory:
             self._samples[name] = deque([*before, *filled, *after])
 
 
+def _list(sensor: Any, field: str) -> list[Any]:
+    values = sensor.get(field) if isinstance(sensor, dict) else None
+    return values if isinstance(values, list) else []
+
+
+def _seconds_without_power(store: dict[str, Any]) -> int:
+    """How long no heater has had power, at the end of the store.
+
+    All of them stop together, so the one that had power last tells when. Before the stop,
+    a heater above its target has no power either. If one still has power in its last value,
+    the time of the stop isn't known, and the answer is longer than any store.
+    """
+    runs = []
+    for sensor in store.values():
+        targets, powers = _list(sensor, "targets"), _list(sensor, "powers")
+        if targets and targets[-1] and powers:
+            runs.append(
+                next((n for n, power in enumerate(reversed(powers)) if power), len(powers))
+            )
+    return min(runs, default=0) or sys.maxsize
+
+
 def _parse(now: float, values: list[Any], targets: list[Any]) -> list[Sample]:
     samples = []
     for age in range(min(len(values), int(_KEEP)) - 1, -1, -1):
         temperature = values[-1 - age]
         target = targets[-1 - age] if age < len(targets) else 0.0
-        if _is_number(temperature):
+        if _is_number(temperature) and temperature != UNMEASURED:
             samples.append(Sample(now - age, temperature, target if _is_number(target) else 0.0))
     return samples
 

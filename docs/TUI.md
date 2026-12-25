@@ -68,6 +68,8 @@ The hotend and the bed have a chart, and so does any other heater that is on.
 - The scale is at the left. It is the target ±5 °C when the temperature has been close to it for the whole 10 minutes, and wider otherwise. It grows at once and shrinks after 30 seconds.
 - A column covers 10 to 20 seconds and shows the lowest and the highest value in it, so short dips are visible.
 - Moonraker keeps the last 20 minutes by default, and the chart starts with them. If it has none, the chart starts empty. While there were no values, for example because the printer was unreachable, the line has a gap.
+- `--.- °C` means that Klipper hasn't measured yet, for about a second after a restart. Klipper reports exactly 0.0 until then, so the chart leaves that value out.
+- After an emergency stop the target line ends, because the heaters are off. If the TUI was started later, it finds the time of the stop from the heaters' power in Moonraker's values. If they don't show it, the target line is left out.
 - Charts need room. When there isn't enough for all, a heater that is on gets one first, and the others show numbers. In a terminal with fewer than 30 rows, the console is smaller to leave more room.
 
 The line is drawn with braille characters. `⣀⡤⠴⠚⠉⠒⠦⣄` should look like a thin curve. If it doesn't, your terminal font has none: use `klipperctl tui --no-charts`, or set `KLIPPERCTL_NO_CHARTS=1`. On the Linux console (`TERM=linux`) the charts are off already.
