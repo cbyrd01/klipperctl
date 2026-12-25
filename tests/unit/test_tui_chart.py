@@ -81,6 +81,20 @@ class TestHistory:
         history.load(NOW, {"extruder": {"temperatures": [20.0] * 100}}, since=NOW - 3)
         assert [s.time - NOW for s in history.samples("extruder")] == [-50, -2, -1, 0]
 
+    def test_load_fills_the_time_before_the_first_answer(self) -> None:
+        """Klipper answered from -3 on, but had no values until -1."""
+        history = TemperatureHistory()
+        history.add(NOW, {"extruder": (50.0, 0.0)})
+        store = {"extruder": {"temperatures": [20.0] * 7}}
+        history.load(NOW, store, since=NOW - 1.5, before=NOW - 3.5)
+        assert [s.time - NOW for s in history.samples("extruder")] == [-6, -5, -4, -1, 0]
+
+    def test_load_fills_nothing_twice(self) -> None:
+        history = TemperatureHistory()
+        store = {"extruder": {"temperatures": [20.0] * 4}}
+        history.load(NOW, store, since=0.0, before=NOW)
+        assert [s.time - NOW for s in history.samples("extruder")] == [-3, -2, -1, 0]
+
     def test_load_skips_missing_values(self) -> None:
         """A sensor can report none for a while."""
         history = TemperatureHistory()

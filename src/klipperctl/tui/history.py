@@ -51,12 +51,22 @@ class TemperatureHistory:
             while samples[0].time < now - _KEEP:
                 samples.popleft()
 
-    def load(self, now: float, store: Any, since: float = 0.0, stopped: bool = False) -> None:
+    def load(
+        self,
+        now: float,
+        store: Any,
+        since: float = 0.0,
+        stopped: bool = False,
+        before: float = 0.0,
+    ) -> None:
         """Take over an answer of ``/server/temperature_store``, received at ``now``.
 
         It has one value per second. They fill the time between ``since``, the last answer
         before a gap, and our next own sample. Our own samples are better: Moonraker repeats
         the last values while Klipper is gone.
+
+        ``before``: Take the values from before this time too, the first answer that we got. The
+        time from there to ``since`` stays as we saw it, also if there were no values.
 
         ``stopped``: Klipper has shut down. It keeps the targets, and so does the store, but the
         heaters are off. Their targets end where the power went to 0, or are left out if the
@@ -74,11 +84,13 @@ class TemperatureHistory:
                 targets = [*targets[:-off], *[0.0] * min(off, len(targets))]
             loaded = _parse(now, values, targets)
             known = self._samples.get(name, ())
-            before = [sample for sample in known if sample.time <= since]
+            start = min(before, since, known[0].time if known else math.inf)
+            older = [sample for sample in loaded if sample.time < start]
+            earlier = [sample for sample in known if sample.time <= since]
             after = [sample for sample in known if sample.time > since]
             end = after[0].time if after else math.inf
             filled = [sample for sample in loaded if since < sample.time < end]
-            self._samples[name] = deque([*before, *filled, *after])
+            self._samples[name] = deque([*older, *earlier, *filled, *after])
 
 
 def _list(sensor: Any, field: str) -> list[Any]:

@@ -320,3 +320,32 @@ async def test_one_row_shows_the_hotend(server: FakeMoonraker) -> None:
     async with app.run_test(size=(80, 14)):
         text = await shows(app, "Hotend 210.1 °C  target 210")
         assert "more" not in text
+
+
+@pytest.mark.parametrize("values", ["none", "unmeasured", "measured"])
+async def test_history_when_klipper_becomes_ready_later(
+    server: FakeMoonraker, values: str
+) -> None:
+    """Started during a restart, the TUI never got the values from before it."""
+    status = server.results[QUERY]["status"]
+    ready, store = dict(status), server.results[STORE]
+    status["webhooks"] = {"state": "startup", "state_message": ""}
+    if values == "none":
+        del status["extruder"], status["heater_bed"], status["heaters"]
+    elif values == "unmeasured":
+        status["extruder"] = status["heater_bed"] = heater(0.0, 0.0)
+    server.results[STORE] = {}
+    app = make_app(server)
+    async with app.run_test(size=LARGE) as pilot:
+        assert await until(lambda: app._klipper_state == "startup")
+        first = app._last_answer
+        await pilot.pause(3)
+        assert app._klipper_state == "startup"
+        last = app._last_answer
+        server.results[STORE] = store
+        server.results[QUERY]["status"] = ready
+        assert await until(lambda: len(app._history.samples("extruder")) > 600)
+        samples = app._history.samples("extruder")
+        assert samples == sorted(samples)
+        if values != "measured":  # Moonraker repeats old values in this time
+            assert not [s for s in samples if first < s.time < last - 0.2]

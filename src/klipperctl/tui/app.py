@@ -150,6 +150,7 @@ class KlipperApp(App):
         self._history = TemperatureHistory()
         self._history_gap = max(6.0, 3 * poll_interval)  # seconds without an answer
         self._history_loaded = False
+        self._first_answer = 0.0
         self._last_answer = 0.0
         self._klipper_state = ""
         self._stop_key = PressFilter()
@@ -385,6 +386,7 @@ class KlipperApp(App):
     def _record_temperatures(self, now: float, heaters: dict[str, Reading], state: str) -> None:
         """Keep the values for the charts, also while another screen is open."""
         since, self._last_answer = self._last_answer, now
+        self._first_answer = self._first_answer or now
         became_ready = state == KLIPPER_READY != self._klipper_state
         self._klipper_state = state
         if not heaters:
@@ -413,9 +415,10 @@ class KlipperApp(App):
         async def _worker() -> None:
             store = await asyncio.to_thread(_fetch)
             if store:
+                before = 0.0 if self._history_loaded else self._first_answer
                 self._history_loaded = True
                 stopped = self._klipper_state == "shutdown"
-                self._history.load(time.time(), store, since, stopped)
+                self._history.load(time.time(), store, since, stopped, before)
 
         self.run_worker(_worker, group="temperature_store")
 
