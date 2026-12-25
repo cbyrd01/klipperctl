@@ -6,12 +6,16 @@ import asyncio
 import contextlib
 import inspect
 import threading
+import time
 from collections.abc import Callable
 from typing import Any, ClassVar, TypeVar
 
 from rich.markup import escape
 from textual.app import App
+from textual.binding import BindingType
 from textual.worker import Worker, WorkerState
+
+from klipperctl.tui.stop import STOP_BINDING, STOP_KEY_NAME, PressFilter, StopMessage
 
 # Textual 1.0, the oldest supported version, always reads notifications as markup.
 _NOTIFY_HAS_MARKUP = "markup" in inspect.signature(App.notify).parameters
@@ -54,7 +58,8 @@ class KlipperApp(App):
 
     SCREENS: ClassVar[dict[str, object]] = {}
 
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
+    BINDINGS: ClassVar[list[BindingType]] = [
+        STOP_BINDING,
         ("d", "switch_screen('dashboard')", "Dashboard"),
         ("c", "switch_screen('console')", "Console"),
         ("m", "switch_screen('commands')", "Commands"),
@@ -64,12 +69,17 @@ class KlipperApp(App):
     DEFAULT_CSS = """
     Screen {
         background: $surface;
+        layers: default stop;
     }
     """
 
     # Polling backoff: on consecutive errors the interval grows 2→4→8→16→30s
     # and resets to the base interval on the next successful poll.
     _POLL_BACKOFF_MAX: ClassVar[float] = 30.0
+
+    # Seconds without an answer to an emergency stop before the advice to press again.
+    _STOP_PATIENCE: ClassVar[float] = 5.0
+    _STOPPED_SHOWN_FOR: ClassVar[float] = 30.0
 
     def __init__(
         self,
@@ -88,6 +98,12 @@ class KlipperApp(App):
         self._poll_in_flight = False
         self._last_poll_error: str | None = None
         self._consecutive_poll_errors = 0
+        self._stop_key = PressFilter()
+        self._stop_entry = PressFilter()
+        self._stops_sent = 0
+        self._stops_confirmed = 0  # the newest one that was confirmed
+        self._stop_message: tuple[str, bool] | None = None
+        self._stop_message_until: float | None = None
 
     def notify(self, message: str, **kwargs: Any) -> None:
         """Show a message as it is.
@@ -113,6 +129,7 @@ class KlipperApp(App):
         self.push_screen("dashboard")
         self._poll_timer = self.set_interval(self._poll_interval, self.poll_printer)
         self.poll_printer()
+        self.set_interval(0.2, self._keep_stop_message_on_top)
 
     def _schedule_poll_backoff(self) -> None:
         """Reschedule the poll timer with exponential backoff after errors."""
@@ -142,6 +159,93 @@ class KlipperApp(App):
         if current.startswith(screen_name):
             return
         self.push_screen(screen_name)
+
+    def action_emergency_stop(self) -> None:
+        """Stop the printer, from the key."""
+        if self._stop_key.accept(time.monotonic()):
+            self._emergency_stop()
+
+    def emergency_stop_from_menu(self) -> None:
+        """Stop the printer, from the menu. Enter can be held too."""
+        if self._stop_entry.accept(time.monotonic()):
+            self._emergency_stop()
+
+    def _emergency_stop(self) -> None:
+        """Send one request, even while others or an earlier stop have no answer."""
+        self._stops_sent += 1
+        number = self._stops_sent
+        self._show_stop_message("Sent. Waiting for the printer to confirm.")
+
+        async def _worker() -> None:
+            await self._emergency_stop_worker(number)
+
+        self.run_worker(_worker, group="emergency_stop")
+
+    async def _emergency_stop_worker(self, number: int) -> None:
+        from moonraker_client import MoonrakerAPIError
+
+        def _send() -> Exception | None:
+            try:
+                client = self._build_sync_client()
+                try:
+                    client.emergency_stop()
+                finally:
+                    client.close()
+            except Exception as exc:
+                return exc
+            return None
+
+        advice = f"The printer may not have stopped: press {STOP_KEY_NAME} again or cut the power."
+        request = asyncio.ensure_future(_run_in_own_thread(_send))
+        done, _ = await asyncio.wait({request}, timeout=self._STOP_PATIENCE)
+        if not done:
+            self._report_failed_stop(number, f"No answer yet. {advice}")
+        error = await request
+        if error is None:
+            self._stops_confirmed = max(self._stops_confirmed, number)
+            self._show_stop_message(
+                "Stopped. Moonraker confirmed it.", stopped=True, seconds=self._STOPPED_SHOWN_FOR
+            )
+        elif isinstance(error, MoonrakerAPIError):
+            self._report_failed_stop(number, f"Failed. {advice} ({error})")
+        else:
+            self._report_failed_stop(number, f"No answer. {advice} ({error})")
+
+    def _report_failed_stop(self, number: int, text: str) -> None:
+        """Say so, unless a newer stop has been sent or confirmed."""
+        if number == self._stops_sent and self._stops_confirmed < number:
+            self._show_stop_message(text)
+
+    def _show_stop_message(
+        self, text: str, stopped: bool = False, seconds: float | None = None
+    ) -> None:
+        """Show the state of the emergency stop on every screen, for good or for some seconds."""
+        self._stop_message = (f"EMERGENCY STOP: {text}", stopped)
+        self._stop_message_until = None if seconds is None else time.monotonic() + seconds
+        self._keep_stop_message_on_top()
+
+    def clear_stop_message(self) -> None:
+        self._stop_message = None
+        self._keep_stop_message_on_top()
+
+    def _keep_stop_message_on_top(self) -> None:
+        """Bring the message to the current screen, which changes when a dialog opens."""
+        if self._stop_message_until is not None and time.monotonic() > self._stop_message_until:
+            self._stop_message = self._stop_message_until = None
+        screen = self.screen
+        widgets = screen.query(StopMessage)
+        if self._stop_message is None:
+            if widgets:
+                widgets.remove()
+            return
+        if not screen.is_running:
+            return
+        if widgets:
+            widget = widgets.first()
+        else:
+            widget = StopMessage()
+            screen.mount(widget)
+        widget.show(*self._stop_message)
 
     def _build_sync_client(self) -> Any:
         """Build a synchronous MoonrakerClient."""

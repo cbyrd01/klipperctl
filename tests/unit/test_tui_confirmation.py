@@ -28,7 +28,6 @@ pytestmark = pytest.mark.asyncio
 COMMANDS: list[tuple[Any, str, str | None, list[str]]] = [
     (PrinterCommandScreen, "restart", None, ["printer", "restart"]),
     (PrinterCommandScreen, "firmware-restart", None, ["printer", "firmware-restart"]),
-    (PrinterCommandScreen, "emergency-stop", None, ["printer", "emergency-stop"]),
     (ServerCommandScreen, "restart", None, ["server", "restart"]),
     (SystemCommandScreen, "service-restart", "klipper", ["system", "service", "restart"]),
     (SystemCommandScreen, "service-stop", "klipper", ["system", "service", "stop"]),

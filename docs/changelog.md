@@ -21,7 +21,8 @@
 - When Moonraker refuses a request, the message gives its reason and the ways to supply an API key. It used to suggest `auth login`, which doesn't store anything.
 - Connection errors name the URL in use when it comes from the config file.
 - `printer emergency-stop` works with `--url` or `MOONRAKER_URL` when the config file can't be read, and says that the printer may not have stopped if no answer comes.
-- TUI: the same commands ask once before they run.
+- TUI: `Ctrl+O` is an emergency stop on every screen, also while typing, over open dialogs and while other requests hang. It never asks, and neither does `emergency-stop` in the menu any more. A message at the top says whether the printer confirmed it, or to press again or cut the power.
+- TUI: commands that need a confirmation ask once before they run.
 - `config set` doesn't repeat the value of a key, token or password.
 - The exit code tables in the README and `docs/CLI.md` match what the program does. They listed 3 for every user error and 130 for Ctrl+C.
 - `print cancel` still asks when Klipper refuses the query for the progress, and reports an unreachable printer before it asks.

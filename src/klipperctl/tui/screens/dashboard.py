@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from rich.text import Text
 from textual.app import ComposeResult
+from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
 
 from klipperctl.output import CURRENT_PRINT, format_duration, printable
+from klipperctl.tui.stop import STOP_BINDING
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 from klipperctl.tui.widgets.status import PrinterStatusWidget
 from klipperctl.tui.widgets.temperatures import TemperatureWidget
@@ -19,7 +21,8 @@ from klipperctl.tui.widgets.temperatures import TemperatureWidget
 class DashboardScreen(Screen):
     """Main dashboard showing printer status, temperatures, and quick actions."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
+        STOP_BINDING,
         ("c", "app.push_screen('console')", "Full console"),
         ("m", "app.push_screen('commands')", "Commands"),
         ("r", "refresh_data", "Refresh"),

@@ -9,6 +9,8 @@ import pytest
 
 pytest.importorskip("textual")
 
+from textual.binding import Binding
+
 from klipperctl.tui.app import KlipperApp
 
 
@@ -48,7 +50,7 @@ class TestKlipperAppInit:
 
     def test_bindings_defined(self) -> None:
         app = KlipperApp()
-        binding_keys = [b[0] for b in app.BINDINGS]
+        binding_keys = [b.key for b in Binding.make_bindings(app.BINDINGS)]
         assert "d" in binding_keys
         assert "c" in binding_keys
         assert "m" in binding_keys
