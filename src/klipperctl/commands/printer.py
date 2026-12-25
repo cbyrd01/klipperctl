@@ -67,6 +67,8 @@ def status(ctx: click.Context) -> None:
 
     print_state = st.print_state
     ready = st.state == KLIPPER_READY
+    # Klipper answers null for a heater that it doesn't have.
+    temperatures = {name: t for name, t in st.temperatures.items() if t.current is not None}
 
     def _target(target: float) -> str:
         if ready or target <= 0:
@@ -86,9 +88,9 @@ def status(ctx: click.Context) -> None:
         console.print(f"  Klippy:   {plain(st.klippy_state)}")
         console.print()
 
-        if st.temperatures:
+        if temperatures:
             table = make_table("Heater", "Current", "Target", "Power")
-            for name, t in st.temperatures.items():
+            for name, t in temperatures.items():
                 table.add_row(
                     plain(name),
                     format_temp(t.current),
@@ -126,7 +128,7 @@ def status(ctx: click.Context) -> None:
             "print_state": print_state,
             "temperatures": {
                 name: {"current": t.current, "target": t.target, "power": t.power}
-                for name, t in st.temperatures.items()
+                for name, t in temperatures.items()
             },
         },
         lambda data: _human(st),
@@ -181,12 +183,12 @@ def _show_temps(client: MoonrakerClient, show_all: bool) -> None:
     )
     temps = {
         name: TemperatureReading(
-            current=data.get("temperature") or 0.0,
+            current=data["temperature"],
             target=data.get("target") or 0.0,
             power=data.get("power") or 0.0,
         )
         for name, data in result.get("status", {}).items()
-        if isinstance(data, dict) and "temperature" in data
+        if isinstance(data, dict) and data.get("temperature") is not None
     }
 
     data = {
