@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tests.unit.fake_moonraker import FakeMoonraker, RefusedError
-from tests.unit.test_command_results import needs_client_0_3, run
+from tests.unit.test_command_results import run
 
 QUERY = "POST /printer/objects/query"
 ENDED = ["complete", "cancelled", "error"]
@@ -65,7 +65,6 @@ def server() -> Iterator[FakeMoonraker]:
 
 
 class TestStatus:
-    @needs_client_0_3
     @pytest.mark.parametrize(
         ("state", "label"), [("printing", "Printing:"), ("paused", "Paused:")]
     )
@@ -77,7 +76,6 @@ class TestStatus:
         assert "  Duration: 1h 20m 23s" in lines
         assert "Last print" not in " ".join(lines)
 
-    @needs_client_0_3
     @pytest.mark.parametrize("state", ENDED)
     def test_last_print(self, server: FakeMoonraker, state: str) -> None:
         server.results[QUERY] = job(state)
@@ -89,7 +87,7 @@ class TestStatus:
         assert "Progress" not in result.stdout
 
     def test_selected_file(self, server: FakeMoonraker) -> None:
-        """A file that is loaded but not started. Or a client that doesn't know the state."""
+        """A file that is loaded but not started."""
         server.results[QUERY] = job("standby")
         result = run(server, "printer", "status")
         assert "File:" in result.stdout
@@ -102,7 +100,6 @@ class TestStatus:
         for word in ("Printing", "Last print", "File:", "Duration"):
             assert word not in result.stdout
 
-    @needs_client_0_3
     def test_json_adds_the_state(self, server: FakeMoonraker) -> None:
         server.results[QUERY] = job("cancelled")
         data = json.loads(run(server, "--json", "printer", "status").stdout)
@@ -122,7 +119,6 @@ class TestStatus:
             "print_state",
         }
 
-    @needs_client_0_3
     def test_json_while_klipper_is_down(self, server: FakeMoonraker) -> None:
         server.results["GET /printer/info"] = {"state": "error", "state_message": "mcu"}
         server.results[QUERY] = RefusedError(503, "Klippy Host not connected")

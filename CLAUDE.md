@@ -96,7 +96,7 @@ uv run mypy
 - **Python 3.9+**, the system Python on Debian 11. 3.9 locks to click 8.1.8 and httpx 0.28.1, the last releases that support it.
 - `click>=8.1` — CLI framework (zero transitive deps)
 - `rich>=13.0` — Tables, colored output
-- `moonraker-client>=0.2.0` — Moonraker API client library (httpx + websockets)
+- `moonraker-client>=0.3.0` — Moonraker API client library (httpx + websockets)
 - Optional TUI: `textual>=1.0` — Terminal UI framework (install with `pip install klipperctl[tui]`)
 - Dev: dependency groups in `pyproject.toml`, locked in `uv.lock` with a 3-day cooldown
 - Tools: `uv`, `gitleaks` and `zizmor`, pinned in `mise.toml` and `mise.lock`
@@ -137,7 +137,7 @@ uv run mypy
 
 ### Workflows
 
-- `.github/workflows/ci.yml` — runs on every PR and push to `main`. Unit tests on Python 3.9 to 3.15, on 3.9 with the oldest supported dependencies, on Debian 11 arm64, and against the unreleased `moonraker-client` named by `CLIENT_REF`. Lint and mypy run once, on the Python in `.python-version`. A gitleaks scan of the full history and a zizmor audit of the workflows. Functional tests are not run in CI.
+- `.github/workflows/ci.yml` — runs on every PR and push to `main`. Unit tests on Python 3.9 to 3.15, on 3.9 with the oldest supported dependencies, on Debian 11 arm64, and against the `moonraker-client` branch in `CLIENT_REF`, normally `main`, to notice early when the next client breaks something. Lint and mypy run once, on the Python in `.python-version`. A gitleaks scan of the full history and a zizmor audit of the workflows. Functional tests are not run in CI.
 - `.github/workflows/release.yml` — triggered on `v*.*.*` tag push (and `workflow_dispatch` for TestPyPI-only dry-runs). Three jobs: `build` (sdist + wheel via `uv build`) → `publish-testpypi` → `publish-pypi`. The PyPI job is gated on a tag ref, so manual dispatch can never reach prod PyPI.
 
 ### PyPI Trusted Publishing (OIDC — no API tokens)

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.fake_moonraker import FakeMoonraker, RefusedError
-from tests.unit.test_command_results import needs_client_0_3, run
+from tests.unit.test_command_results import run
 
 QUERY = "POST /printer/objects/query"
 
@@ -95,7 +95,6 @@ def test_file_is_not_on_the_printer(server: FakeMoonraker) -> None:
     assert run(server, "print", "start", "nope.gcode").exit_code == 3
 
 
-@needs_client_0_3
 def test_progress_asks_the_printer_once(server: FakeMoonraker) -> None:
     """A second request only checked for the errors that the helper hid."""
     server.results[QUERY] = {"status": {}}
@@ -104,7 +103,6 @@ def test_progress_asks_the_printer_once(server: FakeMoonraker) -> None:
 
 
 class TestCancel:
-    @needs_client_0_3
     def test_reports_an_unreachable_printer_before_asking(
         self, server: FakeMoonraker, monkeypatch: pytest.MonkeyPatch
     ) -> None:
