@@ -140,13 +140,15 @@ These options apply to all commands and must appear before the command name.
 
 `printer restart`, `printer firmware-restart`, `server restart`, `system service restart`, `system service stop`, `update upgrade`, `update rollback` and `update recover` ask first. `--yes` skips the question. The question goes to stderr, so stdout stays valid JSON with `--json`. Without a terminal and without `--yes` they do nothing and exit with 2.
 
+`files delete`, `files rmdir`, `history reset-totals`, `power on`, `power off`, `print cancel`, `system shutdown` and `system reboot` do the same, except that they also accept a piped answer, as in `echo y | klipperctl files delete old.gcode`. Prefer `--yes` in scripts: with a pipe that stays open and sends nothing, these commands wait.
+
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
 | 0 | Success. Also Ctrl+C while watching, and `files upload --print` when the print was queued |
 | 1 | Moonraker refused or failed the command, a wait timed out, or `files upload --print` uploaded the file but the print didn't start. Also a declined confirmation, and Ctrl+C otherwise |
-| 2 | Wrong usage, such as an unknown option, a missing argument or local file, a missing `--yes` without a terminal, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
+| 2 | Wrong usage, such as an unknown option, a missing argument or local file, a missing `--yes` with nobody to answer, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
 | 3 | `print start` with a file that isn't on the printer |
 
 ---

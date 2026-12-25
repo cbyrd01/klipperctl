@@ -8,6 +8,7 @@ from moonraker_client.exceptions import MoonrakerError
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     format_duration,
     format_timestamp,
@@ -134,8 +135,7 @@ def totals(ctx: click.Context) -> None:
 @click.pass_context
 def reset_totals(ctx: click.Context, yes: bool) -> None:
     """Reset print totals to zero."""
-    if not yes:
-        click.confirm("Reset all print history totals to zero?", abort=True)
+    confirm("Reset all print history totals to zero?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         result = client.server_history_resettotals()

@@ -24,6 +24,7 @@ from rich.progress import (
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    confirm,
     console,
     error_console,
     format_bytes,
@@ -282,8 +283,7 @@ def download(
 @click.pass_context
 def delete(ctx: click.Context, filename: str, root: str, yes: bool) -> None:
     """Delete a file."""
-    if not yes:
-        click.confirm(f"Delete '{filename}' from {root}?", abort=True)
+    confirm(f"Delete '{filename}' from {root}?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         result = client.files_delete(root, filename)
@@ -356,8 +356,7 @@ def mkdir(ctx: click.Context, path: str) -> None:
 @click.pass_context
 def rmdir(ctx: click.Context, path: str, force: bool, yes: bool) -> None:
     """Delete a directory."""
-    if not yes:
-        click.confirm(f"Delete directory '{path}'?", abort=True)
+    confirm(f"Delete directory '{path}'?", yes, piped_answer=True)
     try:
         client = get_client(ctx)
         result = client.files_delete_directory(path, force=force)

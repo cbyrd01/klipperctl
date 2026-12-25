@@ -87,7 +87,7 @@ jobs:
       contents: read
     env:
       # Change to main once moonraker-client 0.3.0 is merged there.
-      CLIENT_REF: feat/min-moonraker-0.9
+      CLIENT_REF: test/live-websocket
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
