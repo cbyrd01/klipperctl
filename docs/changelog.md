@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-24)
 
 **Breaking changes**
 
@@ -8,12 +8,18 @@
 - `config show --json` and `config printers --json` mask API keys, and so does the table of `config show`, which had the first four characters. What to change: a script that needs a saved key can read `config.toml`. `auth api-key` still shows the key of the server.
 - `server config` masks passwords, tokens and the URLs of notifiers, with `--json` too. What to change: read `moonraker.conf` for them, for example with `files download --root config moonraker.conf`.
 - `auth login` shows no part of the token, and `--json` has `username`, `action`, `source` and `stored` (always `false`) in place of the tokens. The help and the output say that nothing is stored. What to change: a script that used the token can get one from `POST /access/login`, or `access_login()` in moonraker-client.
+- A saved API key is only sent to the URL it was saved with. `--url` and `MOONRAKER_URL` used to send the default profile's key to whatever address they named. What to change: a script that names another address for a saved printer, for example its IP address, passes `--printer` or `--api-key`.
 - These commands ask first: `printer restart`, `printer firmware-restart`, `server restart`, `system service restart`, `system service stop`, `update upgrade`, `update rollback` and `update recover`. Without a terminal and without `--yes` they do nothing and exit with 2. What to change: add `--yes` in scripts, cron jobs and services.
 - `files delete`, `files rmdir`, `history reset-totals`, `power on`, `power off`, `print cancel`, `system shutdown` and `system reboot` name `--yes` and exit with 2 when nobody can answer, for example in cron. They exited with 1. A piped `y` still works. The question goes to stderr, so `--json` leaves only JSON on stdout. What to change: a script that checks for 1 in this case, or reads the question from stdout.
 - `printer emergency-stop` stops at once and never asks. `--yes` is still accepted. What to change: nothing in scripts, but the command no longer waits for a "y".
 
 **Other changes**
 
+- New global `--printer` option. The README described it, but only `tui` had it. `MOONRAKER_API_KEY` is not sent to a profile without a key of its own, unless `MOONRAKER_URL` is the same server.
+- `tui --printer` with an unknown profile is an error. It used to connect to `localhost`.
+- `tui --url` wins over `tui --printer`, as in the other commands.
+- When Moonraker refuses a request, the message gives its reason and the ways to supply an API key. It used to suggest `auth login`, which doesn't store anything.
+- Connection errors name the URL in use when it comes from the config file.
 - `printer emergency-stop` works with `--url` or `MOONRAKER_URL` when the config file can't be read, and says that the printer may not have stopped if no answer comes.
 - TUI: the same commands ask once before they run.
 - `config set` doesn't repeat the value of a key, token or password.
@@ -41,6 +47,7 @@
 - Printer profiles can have any name. A space or a dot used to break the config file, and with it every later command.
 - Saving the config replaces the file in one step, so a failed write leaves the old one. A config file that can't be read gives a message with its path.
 - `config add-printer` reports the first printer as the default.
+- The TUI no longer exits when a command times out on Python 3.9 or 3.10, or when a command fails with click 8.1, or when an error text contains something like `[/home/pi/printer.cfg]`.
 - TUI: a printer that doesn't answer is reported, and the dashboard says when its values are old. Each poll used to cancel the one before, so no timeout was ever shown.
 - TUI: commands no longer wait behind requests that hang. An emergency stop could be held up until one of them timed out.
 - TUI: the forms for `history show`, `server dismiss` and `config add-printer` open. They used to stop the app.
@@ -48,16 +55,6 @@
 - TUI: passwords and API keys are hidden while typing.
 - TUI: commands use the `--timeout` of the session, and the menu entry for `config use` says that it applies from the next start.
 - The message after a timeout says that the printer may still be running the command. It used to suggest trying again.
-
-## 0.2.1 (unreleased)
-
-- A saved API key is only sent to the URL it was saved with. `--url` and `MOONRAKER_URL` used to send the default profile's key to whatever address they named.
-- New global `--printer` option. The README described it, but only `tui` had it. `MOONRAKER_API_KEY` is not sent to a profile without a key of its own, unless `MOONRAKER_URL` is the same server.
-- `tui --printer` with an unknown profile is an error. It used to connect to `localhost`.
-- `tui --url` wins over `tui --printer`, as in the other commands.
-- When Moonraker refuses a request, the message gives its reason and the ways to supply an API key. It used to suggest `auth login`, which doesn't store anything.
-- Connection errors name the URL in use when it comes from the config file.
-- The TUI no longer exits when a command times out on Python 3.9 or 3.10, or when a command fails with click 8.1, or when an error text contains something like `[/home/pi/printer.cfg]`.
 
 ## 0.2.0 (2026-04-17)
 

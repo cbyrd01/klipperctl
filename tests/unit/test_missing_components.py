@@ -92,7 +92,8 @@ def test_names_the_component(
     result = run(server, *args)
     assert result.exit_code == 1
     assert f"Moonraker's {component} component isn't configured" in text(result.stderr)
-    assert f"[{component}" in result.stderr
+    section = {"power": "a [power NAME]", "update_manager": "an [update_manager]"}[component]
+    assert f"It needs {section} section in moonraker.conf." in text(result.stderr)
     assert "404" not in result.stderr
     assert [line.split("?")[0] for line, _ in server.requests] == [request_line, INFO]
 
