@@ -139,6 +139,47 @@ class TestPrinterStatus:
         assert data["temperatures"]["extruder"]["target"] == 210.0
 
 
+class TestPrinterTemps:
+    def test_shutdown(self, server: FakeMoonraker) -> None:
+        out = run(server, "printer", "temps").stdout
+        assert out.splitlines()[0] == "Klipper is shut down: Shutdown due to webhooks request"
+        assert "off (was 210.0°C)" in out
+        assert "off (was 60.0°C)" in out
+
+    @pytest.mark.parametrize("args", [(), ("--all",)])
+    def test_config_error(self, server: FakeMoonraker, args: tuple[str, ...]) -> None:
+        """It used to print an empty table."""
+        set_state(server, ERROR)
+        server.results[QUERY]["status"].update(MISSING)
+        server.results["GET /printer/objects/list"] = {"objects": ["webhooks"]}
+        result = run(server, "printer", "temps", *args)
+        assert result.exit_code == 0
+        assert " ".join(result.stdout.split()) == (
+            "Klipper reports an error: Option 'x' is not valid in [/home/pi]"
+        )
+
+    def test_ready(self, server: FakeMoonraker) -> None:
+        set_state(server, READY)
+        out = run(server, "printer", "temps").stdout
+        assert "Klipper" not in out
+        assert "off" not in out
+        assert "210.0°C" in out
+
+    def test_one_request(self, server: FakeMoonraker) -> None:
+        run(server, "printer", "temps")
+        assert [line for line, _ in server.requests] == [QUERY]
+
+    @pytest.mark.parametrize("webhooks", [READY, SHUTDOWN])
+    def test_json_has_the_raw_values(
+        self, server: FakeMoonraker, webhooks: dict[str, str]
+    ) -> None:
+        set_state(server, webhooks)
+        assert json.loads(run(server, "--json", "printer", "temps").stdout) == {
+            "extruder": {"current": 187.3, "target": 210.0, "power": 0.0},
+            "heater_bed": {"current": 58.2, "target": 60.0, "power": 0.0},
+        }
+
+
 async def until(condition: Callable[[], bool], timeout: float = 4) -> bool:
     for _ in range(int(timeout / 0.02)):
         if condition():
