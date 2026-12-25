@@ -3,6 +3,7 @@
 ## 0.3.0 (unreleased)
 
 - Python 3.9 is the oldest supported version, for the TUI too. 3.8 is dropped.
+- `docs/CLI.md` covers every command and option, and a test keeps it that way.
 - The `dev` extra is gone. Development uses `uv sync --extra tui`; see the README.
 
 ## 0.2.1 (unreleased)

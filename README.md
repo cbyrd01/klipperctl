@@ -4,7 +4,7 @@ Command line interface for 3D printers using [Moonraker](https://moonraker.readt
 
 ## Features
 
-- 11 command groups covering the full Moonraker API
+- 11 command groups: printer, print, files, history, queue, server, system, update, power, auth and config
 - Rich terminal output with tables and color
 - Machine-readable JSON mode (`--json`) for shell pipelines
 - Multi-printer profile management
@@ -182,6 +182,8 @@ klipperctl server info                    # Moonraker version, components
 klipperctl server config                  # Moonraker configuration
 klipperctl server restart                 # restart Moonraker
 klipperctl server logs --count 50         # cached GCode responses
+klipperctl server logs --watch --exclude-temps
+klipperctl server console                 # live console over the WebSocket
 klipperctl server logs-rollover
 klipperctl server announcements
 klipperctl server dismiss ENTRY_ID

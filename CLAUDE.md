@@ -115,6 +115,8 @@ uv run mypy
   - `test_tui_app.py` — TUI app lifecycle, navigation, dashboard updates
   - `test_tui_screens.py` — TUI screen rendering, modals, forms
   - `test_tui_command_screens.py` — All 11 command group screens, navigation, set-temp args
+  - `test_connection.py` — Which URL and API key a command uses
+  - `test_cli_docs.py` — `docs/CLI.md` names every command and option
   - `test_tui_cmd.py` — `klipperctl tui` CLI entry point, connection resolution
 - `tests/functional/` — Tests against a live Moonraker server
   - Skipped without `MOONRAKER_URL` env var + `--functional` flag

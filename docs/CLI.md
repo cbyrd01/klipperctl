@@ -1,6 +1,6 @@
 # klipperctl CLI Reference
 
-Complete command reference for klipperctl v0.1.0.
+Every command and option in klipperctl 0.3.0. `tests/unit/test_cli_docs.py` checks this file against the code.
 
 ## Command Tree
 
@@ -60,6 +60,7 @@ klipperctl [global options] <command> [options] [arguments]
     config                           Show Moonraker configuration
     restart                          Restart the Moonraker server
     logs                             Show cached GCode responses
+    console                          Stream console messages live
     logs-rollover                    Rollover log files
     announcements                    List announcements
     dismiss                          Dismiss an announcement
@@ -101,6 +102,8 @@ klipperctl [global options] <command> [options] [arguments]
     add-printer                      Add a printer profile
     remove-printer                   Remove a printer profile
     use                              Switch active printer
+
+  tui                              Interactive terminal dashboard
 ```
 
 ## Top-Level Aliases
@@ -392,6 +395,7 @@ klipperctl files upload FILE [OPTIONS]
 |--------|-------------|
 | `--path TEXT` | Remote subdirectory to upload into |
 | `--print` | Start printing immediately after upload |
+| `--no-progress` | Hide the progress bar |
 
 ### files download
 
@@ -405,6 +409,7 @@ klipperctl files download FILENAME [OPTIONS]
 |--------|-------------|
 | `--output PATH` | Local output file path (default: stdout) |
 | `--root TEXT` | Root directory (default: gcodes) |
+| `--no-progress` | Hide the progress bar |
 
 ### files delete
 
@@ -629,6 +634,25 @@ klipperctl server logs [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--count INT` | Number of entries to return |
+| `--watch` | Keep printing new entries |
+| `--interval FLOAT` | Poll interval in seconds with `--watch` (default: 2.0) |
+| `--filter TEXT` | Only show lines matching a regular expression |
+| `--exclude TEXT` | Hide lines matching a regular expression |
+| `--exclude-temps` | Hide temperature reports |
+
+### server console
+
+Stream console messages over the WebSocket until Ctrl+C.
+
+```
+klipperctl server console [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--filter TEXT` | Only show lines matching a regular expression |
+| `--exclude TEXT` | Hide lines matching a regular expression |
+| `--exclude-temps` | Hide temperature reports |
 
 ### server logs-rollover
 
@@ -859,7 +883,7 @@ Authentication management.
 
 ### auth login
 
-Login to the Moonraker server.
+Log in to Moonraker and show the start of the token. The token is not stored, so later commands still need an API key where Moonraker requires one.
 
 ```
 klipperctl auth login [OPTIONS]
@@ -964,6 +988,20 @@ Switch the active printer.
 ```
 klipperctl config use NAME
 ```
+
+---
+
+## tui
+
+Launch the interactive terminal dashboard. Needs `pip install "klipperctl[tui]"`. See [TUI.md](TUI.md).
+
+```
+klipperctl tui [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--printer TEXT` | Printer profile to connect to |
 
 ---
 
