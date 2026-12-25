@@ -25,6 +25,8 @@ import uuid
 
 import pytest
 
+from tests.functional._harness import API_KEY
+
 pytest.importorskip("textual")
 
 pytestmark = [pytest.mark.functional, pytest.mark.asyncio]
@@ -63,7 +65,7 @@ async def test_dashboard_console_roundtrip_safe_command(
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as _pilot:
         widget = app.screen.query_one("#dash-console", DashboardConsoleWidget)
 
@@ -126,7 +128,7 @@ async def test_dashboard_console_m118_marker_roundtrip(
     _ = printer_ready
 
     marker = f"KLIPPERCTL_DASH_{uuid.uuid4().hex[:10]}"
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as _pilot:
         widget = app.screen.query_one("#dash-console", DashboardConsoleWidget)
         input_widget = widget.query_one("#dash-gcode-input", Input)
@@ -146,7 +148,7 @@ async def test_dashboard_console_m118_marker_roundtrip(
         observed = False
         deadline = asyncio.get_event_loop().time() + 10.0
         while asyncio.get_event_loop().time() < deadline:
-            with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+            with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
                 result = client.server_gcodestore(count=50)
             entries = []
             if isinstance(result, dict):
@@ -184,13 +186,13 @@ async def test_backfill_shows_recent_store_entries(
     _ = printer_ready
 
     marker = f"KLIPPERCTL_BACKFILL_{uuid.uuid4().hex[:10]}"
-    with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+    with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
         send_gcode(client, f"M118 {marker}")
 
     # Small delay so Moonraker's gcode store has a chance to record it.
     await asyncio.sleep(0.5)
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         # Wait for the backfill worker to complete.
         await pilot.pause(delay=1.5)
@@ -225,7 +227,7 @@ async def test_dashboard_console_streams_new_entries_live(
 
     # Use a short tail interval so the test doesn't sit around waiting
     # for the default 2s cadence.
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         widget = app.screen.query_one("#dash-console", DashboardConsoleWidget)
         # Speed up the tail for the test so we don't wait 2s per poll.
@@ -247,7 +249,7 @@ async def test_dashboard_console_streams_new_entries_live(
 
         # Now inject activity from "another client".
         marker = f"KLIPPERCTL_STREAM_{uuid.uuid4().hex[:10]}"
-        with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+        with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
             send_gcode(client, f"M118 {marker}")
 
         # Wait for up to a few poll intervals for the tail to catch it.
@@ -285,7 +287,7 @@ async def test_dashboard_console_does_not_double_echo_local_command(
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(140, 48)) as pilot:
         widget = app.screen.query_one("#dash-console", DashboardConsoleWidget)
         # Fast tail so we observe any duplicate within the test window.
@@ -326,7 +328,7 @@ async def test_dashboard_console_error_path(moonraker_url: str, printer_ready: b
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     try:
         async with app.run_test(size=(140, 48)) as _pilot:
             widget = app.screen.query_one("#dash-console", DashboardConsoleWidget)
@@ -374,6 +376,6 @@ async def test_dashboard_console_error_path(moonraker_url: str, printer_ready: b
 
         with (
             contextlib.suppress(Exception),
-            MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client,
+            MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client,
         ):
             set_hotend_temp(client, 0.0)

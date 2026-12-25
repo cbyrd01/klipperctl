@@ -22,6 +22,8 @@ import contextlib
 
 import pytest
 
+from tests.functional._harness import API_KEY
+
 pytest.importorskip("textual")
 
 pytestmark = [pytest.mark.functional, pytest.mark.asyncio]
@@ -56,7 +58,7 @@ async def test_dashboard_populates_heater_charts(moonraker_url: str, printer_rea
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(120, 40)) as pilot:
         await _poll_and_wait(app, pilot, timeout=10.0)
 
@@ -93,7 +95,7 @@ async def test_setting_hotend_target_reflects_in_chart(
     _ = printer_ready
 
     target_temp = 35.0
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     try:
         async with app.run_test(size=(120, 40)) as pilot:
             await _poll_and_wait(app, pilot, timeout=10.0)
@@ -102,7 +104,7 @@ async def test_setting_hotend_target_reflects_in_chart(
             # TUI uses via its CLI worker). We don't go through the TUI
             # command menu here because we want the test to focus on
             # the chart-update path, not the command-menu navigation.
-            with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+            with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
                 set_hotend_temp(client, target_temp)
 
             # Give the poll loop at least one more cycle to observe the
@@ -124,7 +126,7 @@ async def test_setting_hotend_target_reflects_in_chart(
         # Cool down so the next test starts from a clean baseline.
         with (
             contextlib.suppress(Exception),
-            MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client,
+            MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client,
         ):
             set_hotend_temp(client, 0.0)
 
@@ -144,7 +146,7 @@ async def test_chart_renders_target_reference_line_content(
 
     _ = printer_ready
 
-    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+    app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
     async with app.run_test(size=(120, 40)) as pilot:
         await _poll_and_wait(app, pilot, timeout=10.0)
 

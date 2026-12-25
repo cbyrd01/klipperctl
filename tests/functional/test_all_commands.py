@@ -10,7 +10,7 @@ from click.testing import CliRunner
 
 from klipperctl.cli import cli
 
-MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://localhost:7125")
+MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "")
 
 
 def _run(*args: str) -> object:

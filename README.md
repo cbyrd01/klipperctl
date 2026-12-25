@@ -376,6 +376,21 @@ uv run mypy
 
 mypy no longer supports 3.9 as a target, so it checks against 3.10.
 
+### What the live tests do to the printer
+
+The tests in `tests/functional/` run against the printer in `MOONRAKER_URL`, and are skipped without it. Set `MOONRAKER_API_KEY` if the server asks for a key. Use a printer that is idle, cool and clear, since several tests heat it or start a job.
+
+| Effect | Tests |
+|--------|-------|
+| Heat, then set the target to 0 | `test_printer.py::TestSetTemp` (hotend 50 °C, bed 40 °C), `test_workflows.py::test_heat_and_verify_workflow` (hotend 45 °C, three times), `test_tui_heater_chart.py::test_setting_hotend_target_reflects_in_chart` (hotend 35 °C) |
+| Print | `test_workflows.py::test_start_and_cancel_workflow` starts a file of short pauses three times and cancels it. The file has no heating or motion, but the printer's own `CANCEL_PRINT` macro runs. The three files stay on the printer as `klipperctl_test_sentinel_*.gcode`, and the jobs stay in its history. The test first cancels a print that is already running |
+| Move | None on purpose. `test_tui_dashboard_console.py::test_dashboard_console_error_path` sends `G1 X1000000`, which Klipper refuses |
+| Restart | The `printer_ready` fixture restarts the firmware once if Klipper isn't ready. `test_start_and_cancel_workflow` does too, or when a print can't be cancelled |
+| Delete | `test_file_transfers.py` deletes the files that it uploaded |
+| Write to the console | `test_workflows.py` and the `test_tui_*_console.py` tests send `M118` and `M115` |
+
+The other tests only read.
+
 `uv.lock` is committed, and uv and Dependabot skip releases less than three days old. To update by hand: `uv lock --upgrade`, `mise upgrade --bump`, `mise lock`. Python 3.9 resolves to the last release of each dependency that supports it.
 
 ## License

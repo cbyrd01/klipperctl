@@ -35,6 +35,7 @@ import pytest
 import pytest_asyncio
 
 from tests.functional._harness import (
+    API_KEY,
     CliModalityRunner,
     LibraryRunner,
     TuiRunner,
@@ -70,7 +71,7 @@ def live_client(moonraker_url: str) -> Iterator[MoonrakerClient]:
     from moonraker_client import MoonrakerClient
     from moonraker_client.exceptions import MoonrakerConnectionError, MoonrakerTimeoutError
 
-    client = MoonrakerClient(base_url=moonraker_url, timeout=15.0)
+    client = MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY)
     try:
         # Verify reachability up front so downstream fixtures get a clean
         # skip instead of a noisy traceback.
@@ -126,7 +127,7 @@ def fresh_client(moonraker_url: str, printer_ready: bool) -> Iterator[MoonrakerC
     from moonraker_client import MoonrakerClient
 
     _ = printer_ready  # enforce preflight dependency
-    client = MoonrakerClient(base_url=moonraker_url, timeout=15.0)
+    client = MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY)
     try:
         yield client
     finally:
@@ -169,7 +170,7 @@ async def workflow_runner(
     _ = printer_ready  # enforce preflight dependency
 
     if modality == "library":
-        with MoonrakerClient(base_url=moonraker_url, timeout=15.0) as client:
+        with MoonrakerClient(base_url=moonraker_url, timeout=15.0, api_key=API_KEY) as client:
             yield LibraryRunner(client)
     elif modality == "cli":
         yield CliModalityRunner(moonraker_url)
@@ -177,7 +178,7 @@ async def workflow_runner(
         pytest.importorskip("textual")
         from klipperctl.tui.app import KlipperApp
 
-        app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0)
+        app = KlipperApp(printer_url=moonraker_url, poll_interval=1.0, api_key=API_KEY)
         async with app.run_test(size=(120, 40), notifications=True) as pilot:
             yield TuiRunner(app, pilot, moonraker_url)
     else:  # pragma: no cover - fixture param is closed-set

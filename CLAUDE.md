@@ -83,7 +83,8 @@ uv run mypy
 - **Watch loops**: Use `watch_loop(fn, interval)` from output.py for `--watch` polling commands (temps, health, progress). For tail-follow patterns (e.g. `server logs --watch`), use custom append loops instead of `watch_loop` (which clears the screen).
 - **Async/WebSocket commands**: Use `build_async_client(ctx)` from client.py for commands needing WebSocket (e.g. `server console`). Bridge async into Click commands with `asyncio.run()`. Manage client lifecycle with `async with`.
 - **Message filtering**: Use `build_filter()` / `MessageFilter` from filtering.py for `--filter`, `--exclude`, `--exclude-temps` options on log/console commands.
-- **Destructive commands**: Require `--yes` flag or interactive confirmation (emergency-stop, cancel, delete, shutdown, reboot, reset-totals, power on/off).
+- **Destructive commands**: Require `--yes` or a confirmation. Restarts, service stops and updates use `confirm()` from output.py, which asks on stderr and refuses without a terminal. The older ones (cancel, delete, shutdown, reboot, reset-totals, power on/off) use `click.confirm`. `emergency-stop` never asks, and gets its client from `get_emergency_client()`, which a broken config file can't hold up.
+- **Secrets**: Pass config data through `hide_secrets()` from output.py before showing it.
 - **Config security**: Config files are written with 0o600 permissions (directory 0o700) since they may contain API keys.
 - **Path validation**: File download operations validate remote filenames and output paths against path traversal.
 - **TUI architecture**: The TUI is an optional Textual app (`pip install klipperctl[tui]`). It polls printer data via sync `MoonrakerClient` in background workers (`run_worker` with `asyncio.to_thread`). Command execution uses Click's `CliRunner` internally to reuse all existing command logic. Screens use Textual's reactive attributes for auto-refresh.
@@ -119,7 +120,7 @@ uv run mypy
   - `test_cli_docs.py` — `docs/CLI.md` names every command and option
   - `test_tui_cmd.py` — `klipperctl tui` CLI entry point, connection resolution
 - `tests/functional/` — Tests against a live Moonraker server
-  - Skipped without `MOONRAKER_URL` env var + `--functional` flag
+  - Skipped without `MOONRAKER_URL` env var + `--functional` flag. `MOONRAKER_API_KEY` is used if set. The README lists which ones heat, print, restart or delete
   - `conftest.py` + `_harness.py` — preflight fixtures (`printer_ready` with firmware-restart recovery) and tri-modality runners (`LibraryRunner`, `CliModalityRunner`, `TuiRunner`)
   - `test_printer.py` — Core commands against live printer
   - `test_all_commands.py` — History, queue, server, system, files
