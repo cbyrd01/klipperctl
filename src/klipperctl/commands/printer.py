@@ -23,6 +23,7 @@ from klipperctl.client import get_client, get_emergency_client
 from klipperctl.output import (
     CURRENT_PRINT,
     ENDED_PRINT,
+    KLIPPER_READY,
     confirm,
     console,
     format_duration,
@@ -34,6 +35,7 @@ from klipperctl.output import (
     output_error,
     output_json,
     plain,
+    print_label,
     print_table,
     unwrap_result,
     watch_loop,
@@ -64,9 +66,17 @@ def status(ctx: click.Context) -> None:
         _handle_error(ctx, e)
 
     print_state = st.print_state
+    ready = st.state == KLIPPER_READY
+
+    def _target(target: float) -> str:
+        if ready or target <= 0:
+            return format_temp(target)
+        return f"off (was {format_temp(target)})"
 
     def _human(st: PrinterStatus) -> None:
-        state_color = {"ready": "green", "error": "red", "shutdown": "red"}.get(st.state, "yellow")
+        state_color = {"ready": "green", "error": "bold red", "shutdown": "bold red"}.get(
+            st.state, "yellow"
+        )
         console.print("[bold]Printer Status[/bold]")
         console.print(f"  State:    [{state_color}]{plain(st.state)}[/{state_color}]")
         if st.state_message:
@@ -82,7 +92,7 @@ def status(ctx: click.Context) -> None:
                 table.add_row(
                     plain(name),
                     format_temp(t.current),
-                    format_temp(t.target),
+                    _target(t.target),
                     f"{t.power * 100:.0f}%",
                 )
             print_table(table)
@@ -91,8 +101,9 @@ def status(ctx: click.Context) -> None:
             name = plain(st.filename)
             duration = format_duration(st.print_duration)
             console.print()
+            label = print_label(print_state, st.state)
             if print_state in CURRENT_PRINT:
-                console.print(f"  {f'{print_state.capitalize()}:':<9} {name}")
+                console.print(f"  {f'{label}:':<9} {name}")
                 console.print(f"  Progress: {format_percent(st.progress)}")
                 console.print(f"  Duration: {duration}")
             elif print_state in ENDED_PRINT:

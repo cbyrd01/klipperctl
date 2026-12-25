@@ -127,6 +127,31 @@ def format_timestamp(ts: float) -> str:
 CURRENT_PRINT = ("printing", "paused")
 ENDED_PRINT = ("complete", "cancelled", "error")
 
+#: The printer can't be used in any other state. After a shutdown, print_stats still says
+#: "printing" or "paused" and the heaters keep their targets, although their power is off.
+KLIPPER_READY = "ready"
+
+
+def print_label(print_state: str | None, klipper_state: str | None) -> str:
+    """What to call the file that print_stats names."""
+    if print_state in ENDED_PRINT:
+        return "Last print"
+    if print_state in CURRENT_PRINT:
+        return print_state.capitalize() if klipper_state == KLIPPER_READY else "Interrupted"
+    return "File"  # selected, not started
+
+
+def describe_klipper_state(state: str, message: str = "") -> str:
+    """One line for a state other than ready."""
+    text = {
+        "shutdown": "Klipper is shut down",
+        "error": "Klipper reports an error",
+        "startup": "Klipper is starting",
+        "disconnected": "Klipper is not connected to Moonraker",
+    }.get(state, f"Klipper is not ready ({state})")
+    message = " ".join(message.split())
+    return printable(f"{text}: {message}" if message else text)
+
 
 def format_percent(value: float) -> str:
     """Format a 0-1 float as a percentage."""

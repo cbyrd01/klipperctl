@@ -15,6 +15,7 @@ from textual.app import App
 from textual.binding import BindingType
 from textual.worker import Worker, WorkerState
 
+from klipperctl.output import KLIPPER_READY
 from klipperctl.tui.stop import STOP_BINDING, STOP_KEY_NAME, PressFilter, StopMessage
 
 # Textual 1.0, the oldest supported version, always reads notifications as markup.
@@ -48,6 +49,23 @@ async def _run_in_own_thread(function: Callable[[], _T]) -> _T:
     # Not a daemon: quitting the app must not cut off a command that is being sent.
     threading.Thread(target=run, name="klipperctl-command").start()
     return await future
+
+
+def _klipper_problem(client: Any) -> dict[str, str] | None:
+    """Klipper's state if that can be why it refused a query. None if it can't."""
+    from moonraker_client import MoonrakerAPIError
+
+    try:
+        try:
+            info = client.printer_info()
+            state, message = info.get("state"), info.get("state_message")
+        except MoonrakerAPIError:  # Klipper isn't connected
+            state, message = client.server_info().get("klippy_state"), ""
+    except MoonrakerAPIError:
+        return None
+    if not state or state == KLIPPER_READY:
+        return None
+    return {"state": str(state), "state_message": str(message or "")}
 
 
 class KlipperApp(App):
@@ -270,6 +288,7 @@ class KlipperApp(App):
 
     async def _poll_worker(self) -> dict[str, Any]:
         """Fetch printer data in a thread worker."""
+        from moonraker_client import MoonrakerAPIError
 
         def _fetch() -> dict[str, Any]:
             try:
@@ -281,9 +300,15 @@ class KlipperApp(App):
                             "heater_bed": ["temperature", "target"],
                             "print_stats": None,
                             "virtual_sdcard": ["progress"],
+                            "webhooks": ["state", "state_message"],
                         }
                     )
                     return status.get("status", {})
+                except MoonrakerAPIError:
+                    klipper = _klipper_problem(client)
+                    if klipper is None:
+                        raise
+                    return {"webhooks": klipper}
                 finally:
                     client.close()
             except Exception as exc:
@@ -369,7 +394,8 @@ class KlipperApp(App):
                 target = float(values.get("target", 0))
                 heaters[key] = (temp, target)
         if heaters:
-            screen.update_temperatures(heaters)
+            state = data.get("webhooks", {}).get("state") or KLIPPER_READY
+            screen.update_temperatures(heaters, heaters_off=state != KLIPPER_READY)
 
     def fetch_gcode_store(
         self,

@@ -11,7 +11,14 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
 
-from klipperctl.output import CURRENT_PRINT, format_duration, printable
+from klipperctl.output import (
+    CURRENT_PRINT,
+    KLIPPER_READY,
+    describe_klipper_state,
+    format_duration,
+    print_label,
+    printable,
+)
 from klipperctl.tui.stop import STOP_BINDING
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 from klipperctl.tui.widgets.status import PrinterStatusWidget
@@ -51,6 +58,11 @@ class DashboardScreen(Screen):
         background: $primary-background;
         color: $text;
         padding: 0 1;
+    }
+    #connection-bar.-problem {
+        background: darkred;
+        color: white;
+        text-style: bold;
     }
     #dash-console {
         height: 14;
@@ -110,6 +122,7 @@ class DashboardScreen(Screen):
             bar = self.query_one("#connection-bar", Static)
         except Exception:
             return
+        bar.remove_class("-problem")
         if error is None:
             bar.update(Text(f"Connected: {self._printer_url}"))
         else:
@@ -133,8 +146,17 @@ class DashboardScreen(Screen):
         print_stats = data.get("print_stats", {})
         virtual_sdcard = data.get("virtual_sdcard", {})
 
-        state = print_stats.get("state", data.get("state", "unknown"))
+        print_state = print_stats.get("state", data.get("state", "unknown"))
         state_message = print_stats.get("message", data.get("state_message", ""))
+        webhooks = data.get("webhooks", {})
+        klipper = webhooks.get("state") or KLIPPER_READY
+        ready = klipper == KLIPPER_READY
+        label = print_label(print_state, klipper)
+        if ready:
+            state = print_state
+        else:  # Klipper's own state comes first, on the bar with its message
+            state, state_message = klipper, ""
+            self._show_klipper_problem(klipper, webhooks.get("state_message") or "")
         filename = print_stats.get("filename", "")
         progress = virtual_sdcard.get("progress", 0.0)
         duration = print_stats.get("print_duration", 0.0)
@@ -154,9 +176,21 @@ class DashboardScreen(Screen):
             progress=progress,
             elapsed=elapsed_str,
             eta=eta_str,
+            file_label="File" if print_state in CURRENT_PRINT and ready else label,
         )
 
-    def update_temperatures(self, heaters: dict[str, tuple[float, float]]) -> None:
+    def _show_klipper_problem(self, state: str, message: str) -> None:
+        """Say on the first line that Klipper isn't ready, until it is."""
+        try:
+            bar = self.query_one("#connection-bar", Static)
+        except Exception:
+            return
+        bar.add_class("-problem")
+        bar.update(Text(describe_klipper_state(state, message)))
+
+    def update_temperatures(
+        self, heaters: dict[str, tuple[float, float]], heaters_off: bool = False
+    ) -> None:
         """Update the temperature widget.
 
         Same mount-race guard as :meth:`update_status`.
@@ -165,7 +199,7 @@ class DashboardScreen(Screen):
             temp_widget = self.query_one("#temperatures", TemperatureWidget)
         except Exception:
             return
-        temp_widget.update_temperatures(heaters)
+        temp_widget.update_temperatures(heaters, heaters_off)
 
     def action_refresh_data(self) -> None:
         """Trigger a manual data refresh."""

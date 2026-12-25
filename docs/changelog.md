@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- When Klipper isn't ready, the dashboard says so on its first line until it is, with Klipper's message. After an emergency stop during a print, it used to say "paused" with the old targets, and nothing about the shutdown.
+- In that state, the dashboard and `printer status` call the print "Interrupted", and show targets as "off (was 210)". `--json` still has Klipper's own values.
+
 ## 0.3.0 (2026-12-24)
 
 **Breaking changes**
