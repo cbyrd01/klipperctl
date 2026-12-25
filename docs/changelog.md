@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Python 3.9 is the oldest supported version, for the TUI too. 3.8 is dropped.
+- The `dev` extra is gone. Development uses `uv sync --extra tui`; see the README.
+
 ## 0.2.1 (unreleased)
 
 - A saved API key is only sent to the URL it was saved with. `--url` and `MOONRAKER_URL` used to send the default profile's key to whatever address they named.

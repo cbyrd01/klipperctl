@@ -355,9 +355,10 @@ class TestKlipperAppMounted:
         with patch.object(app, "_build_sync_client") as mock_build:
             mock_build.return_value.printer_objects_query.return_value = {"status": {}}
             async with app.run_test(size=(120, 40), notifications=True) as pilot:
-                with patch("click.testing.CliRunner.invoke", side_effect=_stuck), patch.object(
-                    app, "notify"
-                ) as notify:
+                with (
+                    patch("click.testing.CliRunner.invoke", side_effect=_stuck),
+                    patch.object(app, "notify") as notify,
+                ):
                     app.run_cli_command(["printer", "info"], title="Slow")
                     await pilot.pause(delay=1.0)
                     release.set()
@@ -405,9 +406,10 @@ class TestCliCommandConnection:
         """The app has chosen its server and key. The key in the environment is another's."""
         monkeypatch.setenv("MOONRAKER_API_KEY", "env-key")
         app = KlipperApp(printer_url="http://open.test:7125")
-        with patch.object(app, "poll_printer"), patch(
-            "klipperctl.client.MoonrakerClient"
-        ) as factory:
+        with (
+            patch.object(app, "poll_printer"),
+            patch("klipperctl.client.MoonrakerClient") as factory,
+        ):
             factory.return_value.printer_info.return_value = {"state": "ready"}
             async with app.run_test() as pilot:
                 app.run_cli_command(["printer", "info"])

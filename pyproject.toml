@@ -8,7 +8,7 @@ version = "0.2.1"
 description = "Command line interface for 3D printers using Moonraker and Klipper"
 readme = "README.md"
 license = "GPL-3.0"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 authors = [
     { name = "Christopher Byrd" },
 ]
@@ -19,12 +19,13 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Printing",
 ]
 dependencies = [
@@ -35,14 +36,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "pytest-asyncio>=0.23",
-    "ruff>=0.8",
-    "mypy>=1.13",
-]
 tui = [
-    "textual>=1.0; python_version>='3.9'",
+    "textual>=1.0",
 ]
 
 [project.scripts]
@@ -53,6 +48,25 @@ Homepage = "https://github.com/cbyrd01/klipperctl"
 Repository = "https://github.com/cbyrd01/klipperctl"
 Issues = "https://github.com/cbyrd01/klipperctl/issues"
 
+[dependency-groups]
+test = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.24",
+]
+lint = [
+    "mypy>=2.5; python_version>='3.10'",
+    "ruff>=0.17",
+]
+dev = [
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+
+[tool.uv]
+# Ignore releases less than three days old, except our own client's.
+exclude-newer = "3 days"
+exclude-newer-package = { moonraker-client = false }
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/klipperctl"]
 
@@ -61,9 +75,10 @@ testpaths = ["tests"]
 markers = [
     "functional: tests that require a live Moonraker server",
 ]
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
-target-version = "py38"
+target-version = "py39"
 line-length = 99
 
 [tool.ruff.lint]
@@ -74,24 +89,16 @@ select = ["B", "C4", "E", "F", "I", "N", "RUF", "SIM", "UP", "W"]
 "src/klipperctl/tui/**" = ["RUF012"]
 
 [tool.mypy]
-# mypy 1.14+ (last version supporting Python 3.8 at runtime) no longer
-# supports `python_version = "3.8"` as a target — its lowest is 3.9.
-# Package runtime still supports 3.8; 3.9 is close enough for type-check
-# semantics.
-python_version = "3.9"
+# Current mypy cannot target 3.9. Its lowest is 3.10, so 3.9 is covered by the tests
+# and by ruff's target-version, not by the type check.
+files = ["src"]
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = "tomli"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-# Textual is an optional dependency gated on Python 3.9+. On 3.8 (where we
-# still type-check the core CLI) mypy can't find the textual stubs; ignore
-# those imports rather than mypy-fail the whole run.
-module = "textual.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

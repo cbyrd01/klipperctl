@@ -1,0 +1,4 @@
+# Placeholder key in a mocked test.
+93f962fee1cb6fff5b9696588f6c685e44885848:tests/unit/test_commands_phase4.py:generic-api-key:25
+# A made-up key in a test.
+d372958208f8847bb0cb8e9c5c21d83056738536:tests/unit/test_secrets.py:generic-api-key:15

@@ -1,0 +1,6 @@
+# gitleaks config: the default ruleset. Add a false positive's fingerprint to .gitleaksignore
+# instead of widening these rules.
+title = "klipperctl"
+
+[extend]
+useDefault = true
