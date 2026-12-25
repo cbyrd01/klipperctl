@@ -21,6 +21,8 @@ from moonraker_client.helpers import (
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client, get_emergency_client
 from klipperctl.output import (
+    CURRENT_PRINT,
+    ENDED_PRINT,
     confirm,
     console,
     format_duration,
@@ -61,6 +63,8 @@ def status(ctx: click.Context) -> None:
     except (MoonrakerError, click.Abort, OSError) as e:
         _handle_error(ctx, e)
 
+    print_state = getattr(st, "print_state", None)  # since moonraker-client 0.3.0
+
     def _human(st: PrinterStatus) -> None:
         state_color = {"ready": "green", "error": "red", "shutdown": "red"}.get(st.state, "yellow")
         console.print("[bold]Printer Status[/bold]")
@@ -84,10 +88,18 @@ def status(ctx: click.Context) -> None:
             print_table(table)
 
         if st.filename:
+            name = plain(st.filename)
+            duration = format_duration(st.print_duration)
             console.print()
-            console.print(f"  Printing: {plain(st.filename)}")
-            console.print(f"  Progress: {format_percent(st.progress)}")
-            console.print(f"  Duration: {format_duration(st.print_duration)}")
+            if print_state in CURRENT_PRINT:
+                console.print(f"  {f'{print_state.capitalize()}:':<9} {name}")
+                console.print(f"  Progress: {format_percent(st.progress)}")
+                console.print(f"  Duration: {duration}")
+            elif print_state in ENDED_PRINT:
+                console.print(f"  Last print: {name} ({print_state})")
+                console.print(f"  Duration:   {duration}")
+            else:  # selected, not started
+                console.print(f"  File:     {name}")
 
     output(
         {
@@ -100,6 +112,7 @@ def status(ctx: click.Context) -> None:
             "filename": st.filename,
             "progress": st.progress,
             "print_duration": st.print_duration,
+            "print_state": print_state,
             "temperatures": {
                 name: {"current": t.current, "target": t.target, "power": t.power}
                 for name, t in st.temperatures.items()

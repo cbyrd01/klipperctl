@@ -20,6 +20,7 @@ from klipperctl import output as output_module
 from klipperctl.cli import _handle_error
 from klipperctl.client import get_client
 from klipperctl.output import (
+    CURRENT_PRINT,
     confirm,
     console,
     format_duration,
@@ -106,7 +107,7 @@ def cancel(ctx: click.Context, yes: bool) -> None:
                 raise
             except MoonrakerError:
                 progress = None  # only used in the question
-            if progress:
+            if progress and progress.state in CURRENT_PRINT:
                 question = (
                     f"Cancel print of '{progress.filename}' at {progress.progress_pct}% progress?"
                 )

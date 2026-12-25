@@ -10,7 +10,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
 
-from klipperctl.output import format_duration, printable
+from klipperctl.output import CURRENT_PRINT, format_duration, printable
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 from klipperctl.tui.widgets.status import PrinterStatusWidget
 from klipperctl.tui.widgets.temperatures import TemperatureWidget
@@ -137,7 +137,7 @@ class DashboardScreen(Screen):
         duration = print_stats.get("print_duration", 0.0)
 
         elapsed_str = format_duration(duration) if duration > 0 else "--"
-        if progress > 0 and duration > 0:
+        if state in CURRENT_PRINT and progress > 0 and duration > 0:
             total_est = duration / progress
             remaining = total_est - duration
             eta_str = format_duration(remaining)

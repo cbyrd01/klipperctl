@@ -123,6 +123,11 @@ def format_timestamp(ts: float) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 
 
+#: States of Klipper's print_stats. It keeps the file name and duration after a print ends.
+CURRENT_PRINT = ("printing", "paused")
+ENDED_PRINT = ("complete", "cancelled", "error")
+
+
 def format_percent(value: float) -> str:
     """Format a 0-1 float as a percentage."""
     return f"{value * 100:.1f}%"

@@ -8,7 +8,7 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Label, ProgressBar, Static
 
-from klipperctl.output import printable
+from klipperctl.output import ENDED_PRINT, printable
 
 
 class PrinterStatusWidget(Widget):
@@ -67,6 +67,7 @@ class PrinterStatusWidget(Widget):
             label.update(Text.assemble("State: ", (printable(f"{value}{msg}"), color)))
         except Exception:
             pass
+        self.watch_filename(self.filename)
 
     def watch_state_message(self, value: str) -> None:
         self.watch_printer_state(self.printer_state)
@@ -74,7 +75,9 @@ class PrinterStatusWidget(Widget):
     def watch_filename(self, value: str) -> None:
         try:
             display = value if value else "--"
-            self.query_one("#file-value", Label).update(Text(f"File: {printable(display)}"))
+            ended = value and self.printer_state in ENDED_PRINT
+            title = "Last print" if ended else "File"
+            self.query_one("#file-value", Label).update(Text(f"{title}: {printable(display)}"))
         except Exception:
             pass
 
