@@ -106,7 +106,7 @@ async def test_hung_printer_is_reported(server: FakeMoonraker, hang: Callable[[]
     server.results[QUERY] = hang
     app = KlipperApp(printer_url=server.url, poll_interval=0.05, timeout=0.3)
     async with app.run_test():
-        assert await until(lambda: app._last_poll_error is not None)
+        assert await until(lambda: bool(app._shown_poll_errors))
 
 
 @pytest.mark.parametrize("how", ["menu", "console"])

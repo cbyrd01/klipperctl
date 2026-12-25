@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -349,3 +351,36 @@ async def test_history_when_klipper_becomes_ready_later(
         assert samples == sorted(samples)
         if values != "measured":  # Moonraker repeats old values in this time
             assert not [s for s in samples if first < s.time < last - 0.2]
+
+
+@pytest.mark.parametrize("how", ["refuses", "hangs"])
+async def test_outage(server: FakeMoonraker, how: str) -> None:
+    """One request at a time, one message, and the history once when it's over."""
+    good = server.results[QUERY]
+    lock = threading.Lock()
+    running, most = 0, 0
+
+    def hang() -> Any:
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(1)
+        with lock:
+            running -= 1
+        return RefusedError(504, "Timeout")
+
+    app = make_app(server)
+    app._history_gap = 1.0
+    with patch.object(app, "notify") as notify:
+        async with app.run_test(size=LARGE) as pilot:
+            assert await until(lambda: asked(server) == 1)
+            server.results[QUERY] = hang if how == "hangs" else RefusedError(502, "gone")
+            await pilot.pause(3)
+            assert notify.call_count == 1
+            assert most == (1 if how == "hangs" else 0)
+            server.results[QUERY] = good
+            assert await until(lambda: asked(server) == 2, timeout=8)
+            await pilot.pause(1)
+            assert asked(server) == 2
+            assert notify.call_count == 1
