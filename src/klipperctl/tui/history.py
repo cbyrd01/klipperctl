@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Mapping
 from typing import Any, NamedTuple
@@ -42,10 +43,10 @@ class TemperatureHistory:
     def load(self, now: float, store: Any, since: float = 0.0) -> None:
         """Take over an answer of ``/server/temperature_store``, received at ``now``.
 
-        It has one value per second. Samples from other times stay: older ones if Moonraker
-        has restarted, and newer ones if a poll was faster. Nothing from before ``since`` is
-        taken over: Moonraker repeats the last values while Klipper is gone, and the gap
-        in our own samples is right.
+        It has one value per second. They fill the time between ``since``, the last answer
+        before a gap, and our next own sample. Our own samples are better: Moonraker repeats
+        the last values while Klipper is gone, and has the targets even when Klipper has shut
+        down and the heaters are off.
         """
         if not isinstance(store, dict):
             return
@@ -55,17 +56,12 @@ class TemperatureHistory:
                 continue
             targets = sensor.get("targets")
             loaded = _parse(now, values, targets if isinstance(targets, list) else [])
-            loaded = [sample for sample in loaded if sample.time > since]
-            if not loaded:
-                continue
             known = self._samples.get(name, ())
-            self._samples[name] = deque(
-                [
-                    *(s for s in known if s.time < loaded[0].time),
-                    *loaded,
-                    *(s for s in known if s.time > loaded[-1].time),
-                ]
-            )
+            before = [sample for sample in known if sample.time <= since]
+            after = [sample for sample in known if sample.time > since]
+            end = after[0].time if after else math.inf
+            filled = [sample for sample in loaded if since < sample.time < end]
+            self._samples[name] = deque([*before, *filled, *after])
 
 
 def _parse(now: float, values: list[Any], targets: list[Any]) -> list[Sample]:

@@ -59,17 +59,19 @@ class TestHistory:
         history.load(NOW, {"extruder": {"temperatures": [20.0] * 5000}})
         assert 600 <= len(history.samples("extruder")) < 640
 
-    def test_load_replaces_the_same_time_and_keeps_the_rest(self) -> None:
+    def test_load_fills_only_the_time_without_own_samples(self) -> None:
+        """Klipper keeps the targets after a shutdown, so the store has them too."""
         history = TemperatureHistory()
         for second in (-100, -1, 1):
             history.add(NOW + second, {"extruder": (50.0, 0.0)})
-        history.load(NOW, {"extruder": {"temperatures": [20.0, 21.0, 22.0]}})
-        assert [(s.time - NOW, s.temperature) for s in history.samples("extruder")] == [
-            (-100, 50.0),
-            (-2, 20.0),
-            (-1, 21.0),
-            (0, 22.0),
-            (1, 50.0),
+        store = {"extruder": {"temperatures": [20.0] * 4, "targets": [210.0] * 4}}
+        history.load(NOW, store, since=NOW - 100)
+        assert [(s.time - NOW, s.target) for s in history.samples("extruder")] == [
+            (-100, 0.0),
+            (-3, 210.0),
+            (-2, 210.0),
+            (-1, 0.0),
+            (1, 0.0),
         ]
 
     def test_load_keeps_a_known_gap(self) -> None:
