@@ -158,7 +158,7 @@ class DashboardScreen(Screen):
             state, state_message = klipper, ""
             self._show_klipper_problem(klipper, webhooks.get("state_message") or "")
         filename = print_stats.get("filename", "")
-        progress = virtual_sdcard.get("progress", 0.0)
+        progress = virtual_sdcard.get("progress") or 0.0
         duration = print_stats.get("print_duration", 0.0)
 
         elapsed_str = format_duration(duration) if duration > 0 else "--"

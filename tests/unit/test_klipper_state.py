@@ -35,6 +35,14 @@ STATUS: dict[str, Any] = {
     "virtual_sdcard": {"progress": 0.456},
 }
 
+# What Klipper answers for objects it doesn't have: no fields, or null for those asked for.
+MISSING: dict[str, Any] = {
+    "extruder": {"temperature": None, "target": None},
+    "heater_bed": {"temperature": None, "target": None},
+    "print_stats": {},
+    "virtual_sdcard": {"progress": None},
+}
+
 
 @pytest.fixture(autouse=True)
 def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,6 +102,18 @@ class TestPrinterStatus:
         server.results[QUERY]["status"]["extruder"]["target"] = 0.0
         server.results[QUERY]["status"]["heater_bed"]["target"] = 0.0
         assert "was" not in run(server, "printer", "status").stdout
+
+    @pytest.mark.parametrize("webhooks", [READY, ERROR])
+    def test_heater_that_the_printer_does_not_have(
+        self, server: FakeMoonraker, webhooks: dict[str, str]
+    ) -> None:
+        set_state(server, webhooks)
+        server.results[QUERY]["status"].update(MISSING)
+        result = run(server, "printer", "status")
+        assert result.exit_code == 0, result.output
+        assert "extruder" not in result.stdout
+        data = json.loads(run(server, "--json", "printer", "status").stdout)
+        assert data["temperatures"] == {}
 
     def test_ready(self, server: FakeMoonraker) -> None:
         set_state(server, READY)
@@ -175,11 +195,27 @@ class TestDashboard:
     ) -> None:
         set_state(server, webhooks)
         # After a config error, Klipper knows none of the other objects.
-        server.results[QUERY] = {"status": {name: {} for name in STATUS}}
-        server.results[QUERY]["status"]["webhooks"] = webhooks
+        server.results[QUERY] = {"status": {**MISSING, "webhooks": webhooks}}
         app = make_app(server)
         async with app.run_test(size=(80, 24)):
             await shows(app, text, f"State: {webhooks['state']}")
+
+    async def test_printer_without_a_bed(self, server: FakeMoonraker) -> None:
+        set_state(server, READY)
+        server.results[QUERY]["status"]["heater_bed"] = MISSING["heater_bed"]
+        app = make_app(server)
+        async with app.run_test(size=(150, 40)):
+            await shows(app, "Hotend", "187.3")
+            assert "Bed" not in "\n".join(visible(app))
+
+    async def test_answer_that_arrives_while_quitting(self, server: FakeMoonraker) -> None:
+        app = make_app(server)
+        async with app.run_test(size=(80, 24)):
+            await shows(app, "Klipper is shut down")
+        assert not app.screen_stack
+        app._on_poll_data({"webhooks": SHUTDOWN})
+        app._on_poll_data({"_error": "gone"})
+        app._keep_stop_message_on_top()
 
     async def test_klipper_not_connected(self, server: FakeMoonraker) -> None:
         disconnect(server)

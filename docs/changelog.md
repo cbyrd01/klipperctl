@@ -4,6 +4,7 @@
 
 - When Klipper isn't ready, the dashboard says so on its first line until it is, with Klipper's message. After an emergency stop during a print, it used to say "paused" with the old targets, and nothing about the shutdown.
 - In that state, the dashboard and `printer status` call the print "Interrupted", and show targets as "off (was 210)". `--json` still has Klipper's own values.
+- The TUI and `printer status` work on a printer without a heated bed, and after a config error. They used to stop with a `TypeError`, because Klipper sends no values for a heater that it doesn't have. `printer temps` leaves such a heater out; it used to show 0.0°C.
 
 ## 0.3.0 (2026-12-24)
 
