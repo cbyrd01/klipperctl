@@ -40,7 +40,7 @@ def list_devices(ctx: click.Context) -> None:
         client = get_client(ctx)
         data = client.power_devices_list()
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="power")
 
     devices = unwrap_result(data, "devices")
 
@@ -81,7 +81,7 @@ def status(ctx: click.Context, device: str | None, show_all: bool) -> None:
             data = client.power_device_status(device)  # type: ignore[arg-type]
             devices = [data] if isinstance(data, dict) else []
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="power")
 
     def _human(devices: list) -> None:
         # One device is answered as {name: state}, a list has {"device": name, "status": state}.
@@ -108,7 +108,7 @@ def on(ctx: click.Context, device: str, yes: bool) -> None:
         client = get_client(ctx)
         result = client.power_device_set(device, "on")
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="power")
 
     if is_json_mode():
         output_json(result)
@@ -127,7 +127,7 @@ def off(ctx: click.Context, device: str, yes: bool) -> None:
         client = get_client(ctx)
         result = client.power_device_set(device, "off")
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="power")
 
     if is_json_mode():
         output_json(result)

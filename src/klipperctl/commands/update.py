@@ -36,7 +36,7 @@ def status(ctx: click.Context, refresh: bool) -> None:
             client.machine_update_refresh()
         data = client.machine_update_status()
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="update_manager")
 
     version_info = unwrap_result(data, "version_info")
 
@@ -86,7 +86,7 @@ def upgrade(ctx: click.Context, name: str | None, yes: bool) -> None:
             console.print(f"Upgrading {plain(target)}...")
         result = client.machine_update_upgrade(name=name)
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="update_manager")
 
     if is_json_mode():
         output_json(result)
@@ -105,7 +105,7 @@ def rollback(ctx: click.Context, name: str, yes: bool) -> None:
         client = get_client(ctx)
         result = client.machine_update_rollback(name)
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="update_manager")
 
     if is_json_mode():
         output_json(result)
@@ -125,7 +125,7 @@ def recover(ctx: click.Context, name: str, hard: bool, yes: bool) -> None:
         client = get_client(ctx)
         result = client.machine_update_recover(name, hard=hard)
     except (MoonrakerError, click.Abort, OSError) as e:
-        _handle_error(ctx, e)
+        _handle_error(ctx, e, component="update_manager")
 
     if is_json_mode():
         output_json(result)

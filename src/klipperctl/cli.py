@@ -71,8 +71,14 @@ class AliasGroup(click.Group):
         return None
 
 
-def _handle_error(ctx: click.Context, error: Exception) -> None:
-    """Map exceptions to exit codes and error messages."""
+def _handle_error(ctx: click.Context, error: Exception, component: str | None = None) -> None:
+    """Map exceptions to exit codes and error messages.
+
+    Args:
+        ctx: The command's context.
+        error: What went wrong.
+        component: The optional Moonraker component that the command needs.
+    """
     from moonraker_client.exceptions import (
         MoonrakerAPIError,
         MoonrakerAuthError,
@@ -80,7 +86,7 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
         MoonrakerTimeoutError,
     )
 
-    from klipperctl.client import resolve_connection
+    from klipperctl.client import explain_missing_component, get_client, resolve_connection
 
     if isinstance(error, MoonrakerConnectionError):
         url = ctx.ensure_object(dict).get("url") or resolve_connection(ctx)[0]
@@ -106,7 +112,8 @@ def _handle_error(ctx: click.Context, error: Exception) -> None:
         )
         sys.exit(2)
     elif isinstance(error, MoonrakerAPIError):
-        output_error(str(error), code=1)
+        reason = component and explain_missing_component(get_client(ctx), error, component)
+        output_error(reason or str(error), code=1)
         sys.exit(1)
     elif isinstance(error, click.Abort):
         sys.exit(130)

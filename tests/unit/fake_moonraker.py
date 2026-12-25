@@ -11,9 +11,10 @@ from typing import Any
 class RefusedError(Exception):
     """An error response."""
 
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, traceback: str | None = None) -> None:
         super().__init__(message)
         self.status = status
+        self.traceback = traceback
 
 
 class FakeMoonraker:
@@ -44,9 +45,10 @@ class FakeMoonraker:
                 status = 200
                 if isinstance(result, RefusedError):
                     status = result.status
-                    content = json.dumps(
-                        {"error": {"code": status, "message": str(result)}}
-                    ).encode()
+                    error = {"code": status, "message": str(result)}
+                    if result.traceback is not None:
+                        error["traceback"] = result.traceback
+                    content = json.dumps({"error": error}).encode()
                 elif isinstance(result, bytes):
                     content = result
                 else:
