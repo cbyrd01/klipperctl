@@ -65,8 +65,8 @@ Features:
 
 Interactive GCode console for sending commands and viewing responses:
 
-- Type GCode commands in the input field and press Enter to send
-- Responses appear in the scrollable log above
+- The cursor is in the input field. Type GCode commands and press Enter to send
+- Responses appear in the log above. Press `Tab` to scroll it with the arrow keys
 - Message filtering support via the `MessageFilter` class
 - Press `Escape` to return to the previous screen
 

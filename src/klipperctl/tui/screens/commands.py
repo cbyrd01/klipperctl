@@ -430,6 +430,7 @@ class InputFormScreen(ModalScreen):
     """Modal form for collecting command arguments."""
 
     BINDINGS: ClassVar[list[BindingType]] = [STOP_BINDING]
+    AUTO_FOCUS = "Input"  # the scrolling container would be first
 
     DEFAULT_CSS = """
     InputFormScreen {
