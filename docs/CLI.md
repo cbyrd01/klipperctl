@@ -175,7 +175,7 @@ klipperctl printer info
 
 ### printer temps
 
-Show extruder and bed temperatures.
+Show extruder and bed temperatures. While Klipper isn't ready, the first line says why, and a target is shown as "off (was 210.0°C)". `--json` has the target as Klipper reports it.
 
 ```
 klipperctl printer temps [OPTIONS]

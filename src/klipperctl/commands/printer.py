@@ -26,6 +26,7 @@ from klipperctl.output import (
     KLIPPER_READY,
     confirm,
     console,
+    describe_klipper_state,
     format_duration,
     format_percent,
     format_temp,
@@ -50,6 +51,13 @@ _TEMPERATURE_OBJECTS = (
 )
 
 
+def _format_target(target: float, ready: bool) -> str:
+    """Klipper keeps the targets when it shuts down, but the heaters are off."""
+    if ready or target <= 0:
+        return format_temp(target)
+    return f"off (was {format_temp(target)})"
+
+
 @click.group()
 def printer() -> None:
     """Printer state and direct control."""
@@ -70,11 +78,6 @@ def status(ctx: click.Context) -> None:
     # Klipper answers null for a heater that it doesn't have.
     temperatures = {name: t for name, t in st.temperatures.items() if t.current is not None}
 
-    def _target(target: float) -> str:
-        if ready or target <= 0:
-            return format_temp(target)
-        return f"off (was {format_temp(target)})"
-
     def _human(st: PrinterStatus) -> None:
         state_color = {"ready": "green", "error": "bold red", "shutdown": "bold red"}.get(
             st.state, "yellow"
@@ -94,7 +97,7 @@ def status(ctx: click.Context) -> None:
                 table.add_row(
                     plain(name),
                     format_temp(t.current),
-                    _target(t.target),
+                    _format_target(t.target, ready),
                     f"{t.power * 100:.0f}%",
                 )
             print_table(table)
@@ -178,16 +181,21 @@ def _show_temps(client: MoonrakerClient, show_all: bool) -> None:
     if show_all:
         available = unwrap_result(client.printer_objects_list(), "objects")
         names = [obj for obj in available if obj.startswith(_TEMPERATURE_OBJECTS)]
-    result = client.printer_objects_query(
-        {name: ["temperature", "target", "power"] for name in names}
-    )
+    objects: dict[str, list[str] | None] = {
+        name: ["temperature", "target", "power"] for name in names
+    }
+    objects["webhooks"] = ["state", "state_message"]
+    found = client.printer_objects_query(objects).get("status", {})
+    webhooks = found.get("webhooks") or {}
+    state = webhooks.get("state") or KLIPPER_READY
+    ready = state == KLIPPER_READY
     temps = {
         name: TemperatureReading(
             current=data["temperature"],
             target=data.get("target") or 0.0,
             power=data.get("power") or 0.0,
         )
-        for name, data in result.get("status", {}).items()
+        for name, data in found.items()
         if isinstance(data, dict) and data.get("temperature") is not None
     }
 
@@ -197,12 +205,17 @@ def _show_temps(client: MoonrakerClient, show_all: bool) -> None:
     }
 
     def _human(data: dict) -> None:
+        if not ready:
+            message = describe_klipper_state(state, webhooks.get("state_message") or "")
+            console.print(plain(message), style="bold red")
+            if not data:
+                return
         table = make_table("Heater", "Current", "Target", "Power")
         for name, values in data.items():
             table.add_row(
                 plain(name),
                 format_temp(values["current"]),
-                format_temp(values["target"]),
+                _format_target(values["target"], ready),
                 f"{values['power'] * 100:.0f}%",
             )
         print_table(table)
