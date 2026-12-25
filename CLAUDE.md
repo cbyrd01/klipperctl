@@ -61,12 +61,13 @@ uv run mypy
   - `tui_cmd.py` — TUI launch command (`klipperctl tui`)
 - `src/klipperctl/tui/` — Interactive TUI (optional, requires `textual`):
   - `app.py` — Main `KlipperApp` (Textual App), polling workers, CLI command execution
+  - `history.py` — `TemperatureHistory`: 10 minutes of samples per heater and sensor, from polls and once per connection from Moonraker's temperature store
   - `screens/dashboard.py` — Real-time status + temperature dashboard
   - `screens/console.py` — Full-screen GCode console; embeds a `DashboardConsoleWidget` (constructed with `release_focus_on_escape=False` so a single Escape press pops the screen, and an optional `MessageFilter`) and stretches it via screen-level CSS to fill the area below the header. All backfill, live-tail polling, dedupe, and history-recall behavior comes from the embedded widget — no inline RichLog/Input.
   - `screens/commands.py` — Nested command menus for all 11 command groups, confirmation/input/result modals
   - `widgets/status.py` — `PrinterStatusWidget` (state, progress bar, elapsed, ETA)
-  - `widgets/temperatures.py` — `TemperatureWidget` container that composes one `HeaterChart` per pinned heater (extruder, heater_bed) plus a text row for extra sensors without targets
-  - `widgets/heater_chart.py` — `HeaterChart` widget + pure helpers (`_compute_bounds`, `_temp_to_row`, `_render_heater_chart`) that render a per-heater chart with the current-temperature history as block characters and a horizontal magenta reference line at the target setpoint. Y-axis autoscales to always include the target.
+  - `widgets/temperatures.py` — `TemperatureWidget`: a line with the numbers of every heater and sensor, and charts in the rows that are left (`plan_charts`)
+  - `widgets/heater_chart.py` — Functions that draw a chart as a braille line with a scale, a time axis and the target (`draw_line`, `render_chart`), the line with the numbers (`reading`), and `Scale`, which picks the range
   - `widgets/dashboard_console.py` — `DashboardConsoleWidget` used by both the dashboard embed and the full `ConsoleScreen`. Composes a `RichLog` + `Input`, maintains a 50-command history deque cycled via Up/Down, posts a `DashboardConsoleWidget.Submitted` message on Enter, and receives replies via a callback path from `KlipperApp.send_gcode(on_result=...)`. On mount, the widget backfills the log with the last 25 entries from `KlipperApp.fetch_gcode_store` so the user sees recent printer activity on launch (command entries render in dim cyan, responses in plain dim, each prefixed with a timestamp from `klipperctl.output.format_timestamp`), then starts a **live-tail poll loop** via `set_interval(tail_interval, ...)` that calls `fetch_gcode_store` every ~2s and renders any entries newer than a `_last_time` watermark (seeded from the backfill). The live path dedupes the user's own just-submitted commands against a bounded `_local_echo_history` deque — command entries matching a recent submission are skipped, and response entries within 3s of a submission are assumed to be that submission's reply (already rendered by the `on_result` callback). Live entries render in normal colors (bold cyan for commands, green for responses) to stay visually distinct from historical backfill. Two configuration knobs let it serve both use cases: `release_focus_on_escape=True` (the dashboard embed default) makes Escape release focus from the input via `on_key`+`event.stop()` so the dashboard's single-key bindings work again without the screen's quit binding firing; `release_focus_on_escape=False` (the full ConsoleScreen) lets Escape bubble so a single press pops the screen. An optional `msg_filter: MessageFilter` is applied to both backfill and live-tail entries — entries whose messages don't match are skipped — so the full ConsoleScreen can honor its `MessageFilter` constructor arg.
 
 ### Key Patterns
@@ -112,7 +113,9 @@ uv run mypy
   - `test_commands_phase2.py` — Files extended, history, queue
   - `test_commands_phase3.py` — Server, system, update, power
   - `test_commands_phase4.py` — Auth, config
-  - `test_tui_widgets.py` — TUI widget unit tests (friendly names, reactive values, HeaterChart helpers + rendering, TemperatureWidget chart composition)
+  - `test_tui_widgets.py` — TUI widget unit tests
+  - `test_tui_chart.py` — History, scale and drawing of the temperature chart
+  - `test_tui_temperatures.py` — The temperature panel in a running app against `fake_moonraker.py`: sizes, history, restarts, outages
   - `test_tui_app.py` — TUI app lifecycle, navigation, dashboard updates
   - `test_tui_screens.py` — TUI screen rendering, modals, forms
   - `test_tui_command_screens.py` — All 11 command group screens, navigation, set-temp args
@@ -128,7 +131,7 @@ uv run mypy
   - `test_harness.py` — smoke tests that exercise the tri-modality `workflow_runner` fixture
   - `test_workflows.py` — multi-step workflows (heat-and-verify, start-and-cancel, gcode-log roundtrip) parametrized across all three modalities
   - `test_file_transfers.py` — upload/download with progress callback, CLI round-trip
-  - `test_tui_heater_chart.py` — per-heater chart widget against live poll data
+  - `test_tui_heater_chart.py` — The temperature chart against live poll data
   - `test_tui_dashboard_console.py` — embedded dashboard gcode console round-trip against live Moonraker (safe M115 query, M118 marker verified via gcode store, error-path via `G1 X1000000` unhomed motion, backfill prefill, live streaming from a separate client, no-double-echo dedupe under live race)
   - `test_tui_full_console.py` — full ConsoleScreen against live Moonraker: backfill prefill (also pins the `[dim]` literal-markup regression fix), live streaming from a separate client, submit-renders-reply, single-press Escape pops the screen back to the dashboard
 - Test pattern: mock `build_client` to inject a MagicMock for unit tests; use CliRunner for both unit and functional tests. TUI tests use Textual's `app.run_test()` with `pilot` for headless interaction.
