@@ -110,7 +110,7 @@ Nested menu system providing access to all CLI functionality:
 
 `Ctrl+O` stops the printer at once and turns off all heaters. It never asks. It works on every screen, while you type in a text field, while a form or a dialog is open, and while other requests hang. `emergency-stop` in the Printer Control menu does the same.
 
-Each press sends one request, without retries. Holding the key counts as one press. To send another request, wait a second and press again. Pressing quickly several times also sends more than one.
+Each press sends one request, without retries. Holding the key counts as one press. To send another request, let go, wait a second and a half, and press again. Pressing quickly several times also sends more than one.
 
 The top of the screen shows the result, over an open dialog too:
 
