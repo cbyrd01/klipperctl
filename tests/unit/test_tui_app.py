@@ -327,6 +327,39 @@ class TestKlipperAppMounted:
                 assert notify_calls[0][1].get("severity") == "error"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(("poll_interval", "longest"), [(2.0, 5.0), (10.0, 10.0)])
+    async def test_tries_again_soon_after_many_errors(
+        self, poll_interval: float, longest: float
+    ) -> None:
+        """The pause grew to 30 s, so the TUI noticed late that the printer was back."""
+        app = KlipperApp(printer_url="http://test:7125", poll_interval=poll_interval)
+        with patch.object(app, "_build_sync_client") as mock_build:
+            mock_build.return_value.printer_objects_query.return_value = {"status": {}}
+            async with app.run_test(size=(120, 40)):
+                with patch.object(app, "set_interval", wraps=app.set_interval) as timer:
+                    for _ in range(10):
+                        app._on_poll_error("boom")
+                delays = [call.args[0] for call in timer.call_args_list]
+                assert delays[0] == poll_interval
+                assert delays[-1] == max(delays) == longest
+
+    @pytest.mark.asyncio
+    async def test_alternating_errors_are_shown_once_per_outage(self) -> None:
+        """A printer that is switched off can cause timeouts and other errors in turn."""
+        app = KlipperApp(printer_url="http://test:7125")
+        with patch.object(app, "_build_sync_client") as mock_build:
+            mock_build.return_value.printer_objects_query.return_value = {"status": {}}
+            async with app.run_test(size=(120, 40)):
+                with patch.object(app, "notify") as notify:
+                    for _ in range(5):
+                        app._on_poll_error("timed out")
+                        app._on_poll_error("host is down")
+                    assert notify.call_count == 2
+                    app._reset_poll_backoff()
+                    app._on_poll_error("timed out")
+                    assert notify.call_count == 3
+
+    @pytest.mark.asyncio
     async def test_poll_success_after_error_resets_backoff(self) -> None:
         """A successful poll after errors must reset the backoff counter."""
         app = KlipperApp(printer_url="http://test:7125", poll_interval=0.5)
@@ -341,7 +374,7 @@ class TestKlipperAppMounted:
                 assert app._consecutive_poll_errors == 2
                 app._reset_poll_backoff()
                 assert app._consecutive_poll_errors == 0
-                assert app._last_poll_error is None
+                assert not app._shown_poll_errors
 
     @pytest.mark.asyncio
     async def test_cli_command_timeout_shows_notification(self) -> None:

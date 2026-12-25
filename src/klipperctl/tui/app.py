@@ -118,9 +118,9 @@ class KlipperApp(App):
     }
     """
 
-    # Polling backoff: on consecutive errors the interval grows 2→4→8→16→30s
+    # Polling backoff: on consecutive errors the interval grows 2→4→5s
     # and resets to the base interval on the next successful poll.
-    _POLL_BACKOFF_MAX: ClassVar[float] = 30.0
+    _POLL_BACKOFF_MAX: ClassVar[float] = 5.0
 
     # Seconds without an answer to an emergency stop before the advice to press again.
     _STOP_PATIENCE: ClassVar[float] = 5.0
@@ -142,7 +142,7 @@ class KlipperApp(App):
         self._poll_interval = poll_interval
         self._poll_timer: Any = None
         self._poll_in_flight = False
-        self._last_poll_error: str | None = None
+        self._shown_poll_errors: set[str] = set()  # since the last answer
         self._consecutive_poll_errors = 0
         # The fonts of the Linux console have no braille characters.
         self._charts = charts and os.environ.get("TERM") != "linux"
@@ -192,10 +192,10 @@ class KlipperApp(App):
         """Reschedule the poll timer with exponential backoff after errors."""
         if self._poll_timer is None:
             return
-        # 2s → 4 → 8 → 16 → 30s (capped)
+        # 2s → 4 → 5s (capped)
         delay = min(
             self._poll_interval * (2 ** max(0, self._consecutive_poll_errors - 1)),
-            self._POLL_BACKOFF_MAX,
+            max(self._POLL_BACKOFF_MAX, self._poll_interval),
         )
         self._poll_timer.stop()
         self._poll_timer = self.set_interval(delay, self.poll_printer)
@@ -206,7 +206,7 @@ class KlipperApp(App):
             self._consecutive_poll_errors = 0
             return
         self._consecutive_poll_errors = 0
-        self._last_poll_error = None
+        self._shown_poll_errors.clear()
         self._poll_timer.stop()
         self._poll_timer = self.set_interval(self._poll_interval, self.poll_printer)
 
@@ -425,12 +425,12 @@ class KlipperApp(App):
     def _on_poll_error(self, message: str) -> None:
         """Surface a poll worker error to the user and apply backoff.
 
-        Only notifies when the error message *changes*, so a persistently
+        Notifies once per message until the printer answers again, so a persistently
         down printer does not spam the notification stack.
         """
         self._consecutive_poll_errors += 1
-        if message != self._last_poll_error:
-            self._last_poll_error = message
+        if message not in self._shown_poll_errors:
+            self._shown_poll_errors.add(message)
             self.notify(message, title="Polling error", severity="error", timeout=6)
         self._schedule_poll_backoff()
         self._show_connection(message)

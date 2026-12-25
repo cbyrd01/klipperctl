@@ -58,7 +58,7 @@ Features:
 - **Print progress**: Progress bar, filename, elapsed time, and ETA
 - **Temperatures**: Every heater and sensor with its temperature, target, the difference, and the trend in °C per second. See [Temperature charts](#temperature-charts)
 - **Klipper's state**: While Klipper is shut down, starting, disconnected or reports an error, the first line says so in red, with its message. A print that was running is shown as "Interrupted", and heater targets as "off (was 210)"
-- **Auto-refresh**: Data polls every 2 seconds; press `r` for manual refresh
+- **Auto-refresh**: Data polls every 2 seconds; press `r` for manual refresh. While the printer doesn't answer, the TUI tries again every 2 to 5 seconds
 
 #### Temperature charts
 

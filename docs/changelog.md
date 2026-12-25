@@ -10,6 +10,7 @@
 - `printer status` and the TUI work when Klipper sends no values for a heater, for example on a printer without a heated bed or after a config error. `printer status` stopped with a `TypeError` in 0.2.0 and 0.3.0. `printer temps` did in 0.2.0, and showed 0.0°C in 0.3.0; now it leaves the heater out.
 - `--json` leaves such a heater out too. In 0.3.0, `printer status --json` printed it with `null` values, and `printer temps --json` with 0.0. What to change: a script that reads `heater_bed` on a printer without a bed checks first whether it is there.
 - TUI: the full console and the forms open with the cursor in the text field. Letters used to act as shortcuts in the console, so "m117 q" quit the TUI, and to get lost in a form.
+- The TUI notices within about 5 seconds that the printer is back. After an outage of some minutes, that took up to 30 seconds. While the printer is away, each error message pops up once, also when several take turns.
 
 ## 0.3.0 (2026-12-24)
 
