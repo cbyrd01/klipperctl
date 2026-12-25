@@ -250,6 +250,8 @@ class KlipperApp(App):
         """Bring the message to the current screen, which changes when a dialog opens."""
         if self._stop_message_until is not None and time.monotonic() > self._stop_message_until:
             self._stop_message = self._stop_message_until = None
+        if not self.screen_stack:  # quitting
+            return
         screen = self.screen
         widgets = screen.query(StopMessage)
         if self._stop_message is None:
@@ -324,19 +326,23 @@ class KlipperApp(App):
         if event.state != WorkerState.SUCCESS:
             return
         if event.worker.group == "poll":
-            data = event.worker.result
-            if data is None:
-                return
-            if "_error" in data:
-                self._on_poll_error(str(data["_error"]))
-                return
-            self._reset_poll_backoff()
-            self._show_connection(None)
-            self._update_dashboard(data)
+            if event.worker.result is not None:
+                self._on_poll_data(event.worker.result)
         elif event.worker.group == "cli_command":
             self._on_cli_result(event)
         elif event.worker.group == "fetch_list":
             self._on_fetch_list_result(event)
+
+    def _on_poll_data(self, data: dict[str, Any]) -> None:
+        """Show an answer of the printer, or the error in its place."""
+        if not self.screen_stack:  # quitting
+            return
+        if "_error" in data:
+            self._on_poll_error(str(data["_error"]))
+            return
+        self._reset_poll_backoff()
+        self._show_connection(None)
+        self._update_dashboard(data)
 
     def _on_poll_error(self, message: str) -> None:
         """Surface a poll worker error to the user and apply backoff.
@@ -389,9 +395,10 @@ class KlipperApp(App):
 
         heaters: dict[str, tuple[float, float]] = {}
         for key, values in data.items():
-            if isinstance(values, dict) and "temperature" in values:
+            # Klipper answers null for a heater that it doesn't have.
+            if isinstance(values, dict) and values.get("temperature") is not None:
                 temp = float(values["temperature"])
-                target = float(values.get("target", 0))
+                target = float(values.get("target") or 0)
                 heaters[key] = (temp, target)
         if heaters:
             state = data.get("webhooks", {}).get("state") or KLIPPER_READY
