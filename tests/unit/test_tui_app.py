@@ -95,7 +95,7 @@ class TestKlipperAppUpdateDashboard:
                     },
                     "virtual_sdcard": {"progress": 0.5},
                 }
-                app._update_dashboard(data)
+                app._on_poll_data(data)
                 from klipperctl.tui.widgets.status import PrinterStatusWidget
 
                 widget = app.screen.query_one("#printer-status", PrinterStatusWidget)
@@ -111,7 +111,7 @@ class TestKlipperAppUpdateDashboard:
             mock_build.return_value = mock_client
             async with app.run_test(size=(120, 40)) as _pilot:
                 # Empty data should not crash
-                app._update_dashboard({})
+                app._on_poll_data({})
 
     @pytest.mark.asyncio
     async def test_update_dashboard_skipped_when_modal_active(self) -> None:
@@ -147,7 +147,7 @@ class TestKlipperAppUpdateDashboard:
                     },
                     "virtual_sdcard": {"progress": 0.0},
                 }
-                app._update_dashboard(initial)
+                app._on_poll_data(initial)
                 await pilot.pause()
                 dashboard = app.screen
                 widget = dashboard.query_one("#printer-status", PrinterStatusWidget)
@@ -171,7 +171,7 @@ class TestKlipperAppUpdateDashboard:
                     },
                     "virtual_sdcard": {"progress": 0.5},
                 }
-                app._update_dashboard(updated)
+                app._on_poll_data(updated)
                 await pilot.pause()
                 # Widget on the covered dashboard must still hold the
                 # pre-modal state — the update was dropped.
@@ -181,7 +181,7 @@ class TestKlipperAppUpdateDashboard:
                 # Return to the dashboard; the next update should now apply.
                 app.pop_screen()
                 await pilot.pause()
-                app._update_dashboard(updated)
+                app._on_poll_data(updated)
                 await pilot.pause()
                 assert widget.printer_state == "printing"
                 assert widget.filename == "job.gcode"

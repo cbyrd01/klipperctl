@@ -62,6 +62,7 @@ class TestTuiCommand:
                 printer_url="http://configured:7125",
                 api_key="configured-key",
                 timeout=30.0,
+                charts=True,
             )
             mock_app.run.assert_called_once()
 
