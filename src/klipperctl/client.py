@@ -2,52 +2,123 @@
 
 Builds a MoonrakerClient (sync) or AsyncMoonrakerClient (async/WebSocket)
 from CLI flags, environment variables, and config file.
-Priority: CLI flags > environment variables > config file > defaults.
 """
 
 from __future__ import annotations
 
 import os
+from typing import Any
+from urllib.parse import urlsplit
 
 import click
+from click.core import ParameterSource
 from moonraker_client import AsyncMoonrakerClient, MoonrakerClient
 
-from klipperctl.config import get_printer_api_key, get_printer_url, load_config
+from klipperctl.config import get_printer_url, load_config
+
+DEFAULT_URL = "http://localhost:7125"
 
 
-def _resolve_connection_params(ctx: click.Context) -> tuple[str, str | None, float]:
-    """Extract URL, api_key, and timeout from the Click context.
+def _same_server(a: str, b: str) -> bool:
+    """Compare two URLs, ignoring case, a trailing slash and an explicit default port."""
 
-    Resolution order for URL:
+    def parts(url: str) -> tuple[object, ...]:
+        split = urlsplit(url.strip())
+        port = split.port or {"http": 80, "https": 443}.get(split.scheme)
+        return split.scheme, split.hostname, port, split.path.rstrip("/")
+
+    try:
+        return parts(a) == parts(b)
+    except ValueError:  # not a valid URL
+        return a == b
+
+
+def _get_profile(config: dict[str, Any], name: str) -> dict[str, Any]:
+    """Get a printer profile, or fail with a usage error."""
+    printers = config.get("printers", {})
+    if name not in printers:
+        raise click.UsageError(
+            f"Printer '{name}' not found. Available: {', '.join(printers) or 'none'}"
+        )
+    profile: dict[str, Any] = printers[name]
+    if not profile.get("url"):
+        raise click.UsageError(f"Printer '{name}' has no url in the config file.")
+    return profile
+
+
+def _saved_api_key(config: dict[str, Any], url: str) -> str | None:
+    """Get the API key of the profile with this URL. The default profile comes first."""
+    printers = config.get("printers", {})
+    default = printers.get(config.get("default_printer"), {})
+    for profile in (default, *printers.values()):
+        key: str | None = profile.get("api_key")
+        if key and _same_server(profile.get("url", ""), url):
+            return key
+    return None
+
+
+def resolve_connection(
+    ctx: click.Context, printer: str | None = None
+) -> tuple[str, str | None, float]:
+    """Get the URL, API key and timeout for a command.
+
+    URL, first match wins:
         1. --url flag
-        2. MOONRAKER_URL env var
-        3. Config file default printer
-        4. http://localhost:7125
+        2. --printer profile
+        3. MOONRAKER_URL
+        4. Default profile
+        5. http://localhost:7125
 
-    Resolution order for API key:
+    API key, first match wins:
         1. --api-key flag
-        2. MOONRAKER_API_KEY env var
-        3. Config file default printer
+        2. --printer profile's key, when its URL is the one in use
+        3. MOONRAKER_API_KEY, unless --printer chose the server and MOONRAKER_URL is another
+        4. Key of the profile whose URL is the one in use
+
+    A saved key is only sent to the URL it was saved with.
+
+    Args:
+        ctx: The command's context.
+        printer: Profile name from the command's own --printer option.
     """
-    params = ctx.find_root().params
+    root = ctx.find_root()
+    params = root.params
     config = load_config()
 
-    url = (
-        params.get("url")
+    def flag(name: str) -> str | None:
+        """The option's value if it came from the command line, not the environment."""
+        if root.get_parameter_source(name) is not ParameterSource.COMMANDLINE:
+            return None
+        value: str | None = params.get(name)
+        return value
+
+    printer = printer or params.get("printer")
+    profile = _get_profile(config, printer) if printer else {}
+
+    url: str = (
+        flag("url")
+        or profile.get("url")
         or os.environ.get("MOONRAKER_URL")
         or get_printer_url(config)
-        or "http://localhost:7125"
+        or DEFAULT_URL
     )
+    profile_url = profile.get("url", "")
+    from_profile = bool(profile) and _same_server(profile_url, url)
+    env_key = os.environ.get("MOONRAKER_API_KEY")
+    if from_profile and not _same_server(os.environ.get("MOONRAKER_URL", ""), url):
+        env_key = None  # it belongs to another printer
     api_key = (
-        params.get("api_key") or os.environ.get("MOONRAKER_API_KEY") or get_printer_api_key(config)
+        flag("api_key")
+        or (profile.get("api_key") if from_profile else None)
+        or env_key
+        or _saved_api_key(config, url)
     )
-    timeout = params.get("timeout", 30.0)
-    return url, api_key, timeout
+    return url, api_key, params.get("timeout", 30.0)
 
 
 def build_client(ctx: click.Context) -> MoonrakerClient:
     """Build a synchronous MoonrakerClient from the current Click context."""
-    url, api_key, timeout = _resolve_connection_params(ctx)
+    url, api_key, timeout = resolve_connection(ctx)
     return MoonrakerClient(base_url=url, api_key=api_key, timeout=timeout)
 
 
@@ -56,7 +127,7 @@ def build_async_client(ctx: click.Context) -> AsyncMoonrakerClient:
 
     The caller manages the client lifecycle via ``async with``.
     """
-    url, api_key, timeout = _resolve_connection_params(ctx)
+    url, api_key, timeout = resolve_connection(ctx)
     return AsyncMoonrakerClient(base_url=url, api_key=api_key, timeout=timeout)
 
 

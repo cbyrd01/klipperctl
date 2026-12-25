@@ -51,7 +51,7 @@ class TestTuiCommand:
                 },
             },
         }
-        with patch("klipperctl.commands.tui_cmd.load_config", return_value=mock_config), patch(
+        with patch("klipperctl.client.load_config", return_value=mock_config), patch(
             "klipperctl.tui.app.KlipperApp"
         ) as mock_app_cls:
             mock_app = MagicMock()
@@ -67,7 +67,7 @@ class TestTuiCommand:
     def test_tui_uses_global_url(self) -> None:
         pytest.importorskip("textual")
         runner = CliRunner()
-        with patch("klipperctl.commands.tui_cmd.load_config", return_value={}), patch(
+        with patch("klipperctl.client.load_config", return_value={}), patch(
             "klipperctl.tui.app.KlipperApp"
         ) as mock_app_cls:
             mock_app = MagicMock()
@@ -80,7 +80,7 @@ class TestTuiCommand:
     def test_tui_uses_env_url(self) -> None:
         pytest.importorskip("textual")
         runner = CliRunner()
-        with patch("klipperctl.commands.tui_cmd.load_config", return_value={}), patch(
+        with patch("klipperctl.client.load_config", return_value={}), patch(
             "klipperctl.tui.app.KlipperApp"
         ) as mock_app_cls, patch.dict("os.environ", {"MOONRAKER_URL": "http://env:7125"}):
             mock_app = MagicMock()
@@ -95,7 +95,7 @@ class TestTuiCommand:
         env = os.environ.copy()
         env.pop("MOONRAKER_URL", None)
         env.pop("MOONRAKER_API_KEY", None)
-        with patch("klipperctl.commands.tui_cmd.load_config", return_value={}), patch(
+        with patch("klipperctl.client.load_config", return_value={}), patch(
             "klipperctl.tui.app.KlipperApp"
         ) as mock_app_cls, patch.dict("os.environ", env, clear=True):
             mock_app = MagicMock()

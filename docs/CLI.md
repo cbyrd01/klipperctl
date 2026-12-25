@@ -121,6 +121,7 @@ These options apply to all commands and must appear before the command name.
 | Option | Env Var | Description |
 |--------|---------|-------------|
 | `--url TEXT` | `MOONRAKER_URL` | Moonraker server URL |
+| `--printer TEXT` | | Printer profile from the config file |
 | `--api-key TEXT` | `MOONRAKER_API_KEY` | API key for authentication |
 | `--json` | | Machine-readable JSON output to stdout |
 | `--no-color` | | Disable colored output |
@@ -128,7 +129,9 @@ These options apply to all commands and must appear before the command name.
 | `--version` | | Show version and exit |
 | `--help` | | Show help and exit |
 
-**URL resolution priority:** `--url` flag > `MOONRAKER_URL` env var > config file default printer > `http://localhost:7125`
+**URL:** `--url` flag > `--printer` profile > `MOONRAKER_URL` > default profile > `http://localhost:7125`
+
+**API key:** `--api-key` flag > key of the `--printer` profile > `MOONRAKER_API_KEY` > key of the profile with the same URL. A saved key is only sent to the URL it was saved with. `MOONRAKER_API_KEY` is not sent to a `--printer` profile, unless `MOONRAKER_URL` is the URL of that profile.
 
 ## Exit Codes
 
