@@ -23,6 +23,13 @@ def power() -> None:
     """Power device control."""
 
 
+def _print_state(device: str, result: dict, requested: str) -> None:
+    """Print the state that Moonraker reports, which can be "error"."""
+    state = result.get(device, requested)
+    color = {"on": "green", "off": "red"}.get(state, "yellow")
+    console.print(f"[{color}]{device}: {state}[/{color}]")
+
+
 @power.command("list")
 @click.pass_context
 def list_devices(ctx: click.Context) -> None:
@@ -75,9 +82,13 @@ def status(ctx: click.Context, device: str | None, show_all: bool) -> None:
         _handle_error(ctx, e)
 
     def _human(devices: list) -> None:
-        for dev in devices:
-            name = dev.get("device", device or "?")
-            state = dev.get("status", "?")
+        # One device is answered as {name: state}, a list has {"device": name, "status": state}.
+        states = (
+            [(dev.get("device", "?"), dev.get("status", "?")) for dev in devices]
+            if show_all
+            else [item for dev in devices for item in dev.items()]
+        )
+        for name, state in states:
             color = "green" if state == "on" else "red" if state == "off" else "yellow"
             console.print(f"  {name}: [{color}]{state}[/{color}]")
 
@@ -101,7 +112,7 @@ def on(ctx: click.Context, device: str, yes: bool) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"[green]{device}: on[/green]")
+        _print_state(device, result, "on")
 
 
 @power.command()
@@ -121,4 +132,4 @@ def off(ctx: click.Context, device: str, yes: bool) -> None:
     if is_json_mode():
         output_json(result)
     else:
-        console.print(f"[red]{device}: off[/red]")
+        _print_state(device, result, "off")

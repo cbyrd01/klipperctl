@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import sys
 
 import click
@@ -12,7 +11,6 @@ from moonraker_client.helpers import (
     PrinterStatus,
     TemperatureReading,
     get_printer_status,
-    get_temperatures,
     restart_firmware,
     send_gcode,
     set_bed_temp,
@@ -37,7 +35,13 @@ from klipperctl.output import (
     watch_loop,
 )
 
-_logger = logging.getLogger(__name__)
+_TEMPERATURE_OBJECTS = (
+    "extruder",
+    "heater_bed",
+    "heater_generic",
+    "temperature_sensor",
+    "temperature_fan",
+)
 
 
 @click.group()
@@ -142,39 +146,22 @@ def temps(ctx: click.Context, show_all: bool, watch: bool, interval: float) -> N
 
 def _show_temps(client: MoonrakerClient, show_all: bool) -> None:
     """Fetch and display temperatures."""
-
-    temps = get_temperatures(client)
-
+    names = ["extruder", "heater_bed"]
     if show_all:
-        # Query all temperature-related objects
-        try:
-            objects = client.printer_objects_list()
-            temp_objects: dict[str, list[str] | None] = {}
-            for obj in objects:
-                if any(
-                    obj.startswith(prefix)
-                    for prefix in (
-                        "extruder",
-                        "heater_bed",
-                        "temperature_sensor",
-                        "temperature_fan",
-                    )
-                ):
-                    temp_objects[obj] = ["temperature", "target", "power"]
-            if temp_objects:
-                result = client.printer_objects_query(temp_objects)
-                status = result.get("status", {})
-                for name, data in status.items():
-                    if isinstance(data, dict) and "temperature" in data:
-                        temps[name] = TemperatureReading(
-                            current=data.get("temperature", 0.0),
-                            target=data.get("target", 0.0),
-                            power=data.get("power", 0.0),
-                        )
-        except MoonrakerError as exc:
-            # Best-effort enrichment. Surface at debug so `--watch` keeps
-            # rolling while still letting KeyboardInterrupt propagate.
-            _logger.debug("printer_objects_list/query transient failure: %s", exc)
+        available = unwrap_result(client.printer_objects_list(), "objects")
+        names = [obj for obj in available if obj.startswith(_TEMPERATURE_OBJECTS)]
+    result = client.printer_objects_query(
+        {name: ["temperature", "target", "power"] for name in names}
+    )
+    temps = {
+        name: TemperatureReading(
+            current=data.get("temperature") or 0.0,
+            target=data.get("target") or 0.0,
+            power=data.get("power") or 0.0,
+        )
+        for name, data in result.get("status", {}).items()
+        if isinstance(data, dict) and "temperature" in data
+    }
 
     data = {
         name: {"current": t.current, "target": t.target, "power": t.power}

@@ -66,14 +66,16 @@ def _mock_client() -> MagicMock:
     client.machine_services_restart.return_value = "ok"
     client.machine_services_stop.return_value = "ok"
     client.machine_services_start.return_value = "ok"
-    client.machine_peripherals_usb.return_value = [
-        {"device_num": 1, "description": "USB Hub", "vendor_id": "1234", "product_id": "5678"},
-    ]
-    client.machine_peripherals_serial.return_value = [
-        {"device_path": "/dev/ttyACM0", "driver_name": "cdc_acm"},
-    ]
-    client.machine_peripherals_video.return_value = []
-    client.machine_peripherals_canbus.return_value = []
+    client.machine_peripherals_usb.return_value = {
+        "usb_devices": [
+            {"device_num": 1, "description": "USB Hub", "vendor_id": "1234", "product_id": "5678"},
+        ]
+    }
+    client.machine_peripherals_serial.return_value = {
+        "serial_devices": [{"device_path": "/dev/ttyACM0", "driver_name": "cdc_acm"}]
+    }
+    client.machine_peripherals_video.return_value = {"v4l2_devices": [], "libcamera_devices": []}
+    client.machine_peripherals_canbus.return_value = {"can_uuids": []}
     # Update
     client.machine_update_status.return_value = {
         "version_info": {
@@ -106,10 +108,7 @@ def _mock_client() -> MagicMock:
             },
         ],
     }
-    client.power_device_status.return_value = {
-        "device": "printer_power",
-        "status": "on",
-    }
+    client.power_device_status.return_value = {"printer_power": "on"}
     client.power_device_set.return_value = {"printer_power": "on"}
     return client
 

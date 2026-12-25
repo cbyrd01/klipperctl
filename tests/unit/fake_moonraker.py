@@ -1,0 +1,66 @@
+"""An HTTP server on loopback that answers like Moonraker, for tests with the real client."""
+
+from __future__ import annotations
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+
+class RefusedError(Exception):
+    """An error response."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class FakeMoonraker:
+    """Serves ``results``, keyed by "METHOD /path", and records the requests.
+
+    A result is wrapped as Moonraker does it. bytes are sent as they are, and a
+    :class:`RefusedError` becomes an error response.
+    """
+
+    def __init__(self) -> None:
+        self.results: dict[str, Any] = {}
+        self.requests: list[tuple[str, Any]] = []
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _answer(self) -> None:
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                is_json = "json" in self.headers.get("Content-Type", "")
+                fake.requests.append(
+                    (f"{self.command} {self.path}", json.loads(body) if is_json else None)
+                )
+                key = f"{self.command} {self.path.split('?')[0]}"
+                result = fake.results.get(key, RefusedError(404, f"Not Found: {key}"))
+                status = 200
+                if isinstance(result, RefusedError):
+                    status = result.status
+                    content = json.dumps(
+                        {"error": {"code": status, "message": str(result)}}
+                    ).encode()
+                elif isinstance(result, bytes):
+                    content = result
+                else:
+                    content = json.dumps({"result": result}).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+            do_GET = do_POST = do_DELETE = _answer  # noqa: N815
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()

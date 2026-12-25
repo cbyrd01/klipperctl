@@ -100,7 +100,7 @@ with, so `--url` with another address needs its own `--api-key`.
 |---|---|---|
 | `Cannot connect to Moonraker at ...` (exit 2) | Wrong `--url`, printer powered off, or Moonraker not running | Verify with `curl http://your-printer:7125/server/info`. Check `sudo systemctl status moonraker` on the printer. |
 | `Moonraker refused the request` (exit 2) | API key missing or wrong; the message includes Moonraker's reason | Set `--api-key`, `MOONRAKER_API_KEY`, or add `api_key = "..."` to your profile. |
-| `Request timed out` (exit 2) | Slow network, busy printer, or a long-running gcode blocking the dispatch | Increase `--timeout`. For `print cancel`, the printer may still be chewing on the cancel sequence; wait and retry. |
+| `No answer within --timeout` (exit 2) | Slow network, busy printer, or a long-running gcode. Moonraker answers when the gcode has finished | Check `klipperctl printer status` before sending it again: the printer may still be running it. Raise `--timeout` for long commands. |
 | Commands succeed but `klippy_state` is `shutdown` | Klipper hit a runtime error (config, MCU timer, etc.) | `klipperctl printer firmware-restart`. Investigate `klippy.log` via `klipperctl server logs`. |
 | `File not found on printer` (exit 3) | `print start` with a filename that isn't in the gcodes root | `klipperctl files list` to confirm the exact path; upload with `klipperctl files upload`. |
 | TUI dashboard frozen / no updates | Transient network error during polling; the TUI now surfaces these as error toasts and backs off exponentially | Wait a few seconds; the poll timer recovers automatically. If the error persists, use `klipperctl printer status` directly to diagnose. |

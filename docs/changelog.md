@@ -5,6 +5,19 @@
 - Python 3.9 is the oldest supported version, for the TUI too. 3.8 is dropped.
 - `docs/CLI.md` covers every command and option, and a test keeps it that way.
 - The `dev` extra is gone. Development uses `uv sync --extra tui`; see the README.
+- Fixed with moonraker-client 0.3.0: `power on`, `power off` and `auth login` failed on every call. `printer set-temp --tool 1 --wait` never saw the tool reach its temperature. `printer firmware-restart` could send up to three restarts after a timeout.
+- `printer temps` and `print progress` fail when the printer can't be reached. They used to show an empty table or "No active print." and exit with 0.
+- `--watch` prints errors and continues, so it survives a printer restart. Refused credentials end it.
+- `printer temps --all` lists the other heaters and sensors, including `heater_generic`.
+- `power status DEVICE` shows the state. It used to show `?`.
+- `system peripherals` lists the devices. It used to find none, and to hide connection errors.
+- `update status` shows the number of pending system packages. It used to say "up to date".
+- `server logs-rollover` works without `--app`, and fails when a log couldn't be rolled over.
+- `server logs --watch` works when the printer's clock differs from the computer's.
+- Several `server console` sessions can run at once. A refused API key gives a message instead of a traceback.
+- `files upload --print` says when the print was queued or not started.
+- `files download` without `--output` writes only the file to stdout. The progress bar and an extra newline used to end up in it.
+- The message after a timeout says that the printer may still be running the command. It used to suggest trying again.
 
 ## 0.2.1 (unreleased)
 

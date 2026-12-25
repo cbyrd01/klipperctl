@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import click
+from moonraker_client.exceptions import MoonrakerAuthError, MoonrakerError
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
@@ -157,6 +158,9 @@ def output(data: Any, human_fn: Callable[[Any], None] | None = None) -> None:
 def watch_loop(fn: Callable[[], None], interval: float) -> None:
     """Run fn repeatedly, clearing the screen between iterations.
 
+    A failed iteration prints the error and the loop goes on, since printers restart.
+    Refused credentials end it.
+
     Args:
         fn: Function to call on each iteration.
         interval: Seconds between iterations.
@@ -165,4 +169,9 @@ def watch_loop(fn: Callable[[], None], interval: float) -> None:
         time.sleep(interval)
         if not is_json_mode():
             click.clear()
-        fn()
+        try:
+            fn()
+        except MoonrakerAuthError:
+            raise
+        except MoonrakerError as exc:
+            output_error(str(exc))

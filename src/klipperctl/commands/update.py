@@ -47,7 +47,15 @@ def status(ctx: click.Context, refresh: bool) -> None:
             remote = info.get("remote_version", info.get("remote_version_string", ""))
             is_dirty = info.get("is_dirty", False)
             is_valid = info.get("is_valid", True)
-            if not is_valid:
+            packages = info.get("package_count")
+            if packages is not None:  # the "system" entry
+                version = "-"
+                status_str = (
+                    f"[cyan]{packages} package{'s' if packages != 1 else ''} to update[/cyan]"
+                    if packages
+                    else "[green]up to date[/green]"
+                )
+            elif not is_valid:
                 status_str = "[red]invalid[/red]"
             elif is_dirty:
                 status_str = "[yellow]dirty[/yellow]"
