@@ -115,6 +115,17 @@ class TestPrinterStatus:
         data = json.loads(run(server, "--json", "printer", "status").stdout)
         assert data["temperatures"] == {}
 
+    @pytest.mark.parametrize("command", ["status", "temps"])
+    def test_json_leaves_out_a_heater_without_values(
+        self, server: FakeMoonraker, command: str
+    ) -> None:
+        """0.3.0 printed null in one command and 0.0 in the other."""
+        set_state(server, READY)
+        server.results[QUERY]["status"]["heater_bed"] = MISSING["heater_bed"]
+        data = json.loads(run(server, "--json", "printer", command).stdout)
+        temperatures = data["temperatures"] if command == "status" else data
+        assert temperatures == {"extruder": {"current": 187.3, "target": 210.0, "power": 0.0}}
+
     def test_ready(self, server: FakeMoonraker) -> None:
         set_state(server, READY)
         out = run(server, "printer", "status").stdout
