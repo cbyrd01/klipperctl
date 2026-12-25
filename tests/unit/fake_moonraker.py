@@ -19,8 +19,8 @@ class RefusedError(Exception):
 class FakeMoonraker:
     """Serves ``results``, keyed by "METHOD /path", and records the requests.
 
-    A result is wrapped as Moonraker does it. bytes are sent as they are, and a
-    :class:`RefusedError` becomes an error response.
+    A result is wrapped as Moonraker does it. A callable is called for each request, bytes
+    are sent as they are, and a :class:`RefusedError` becomes an error response.
     """
 
     def __init__(self) -> None:
@@ -37,6 +37,8 @@ class FakeMoonraker:
                 )
                 key = f"{self.command} {self.path.split('?')[0]}"
                 result = fake.results.get(key, RefusedError(404, f"Not Found: {key}"))
+                if callable(result):
+                    result = result()
                 status = 200
                 if isinstance(result, RefusedError):
                     status = result.status

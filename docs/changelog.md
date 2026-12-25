@@ -21,6 +21,12 @@
 - Printer profiles can have any name. A space or a dot used to break the config file, and with it every later command.
 - Saving the config replaces the file in one step, so a failed write leaves the old one. A config file that can't be read gives a message with its path.
 - `config add-printer` reports the first printer as the default.
+- TUI: a printer that doesn't answer is reported, and the dashboard says when its values are old. Each poll used to cancel the one before, so no timeout was ever shown.
+- TUI: commands no longer wait behind requests that hang. An emergency stop could be held up until one of them timed out.
+- TUI: the forms for `history show`, `server dismiss` and `config add-printer` open. They used to stop the app.
+- TUI: `files rmdir` asks for the path first and names it in the confirmation. `files download` asks where to save the file; it used to show the contents and save nothing.
+- TUI: passwords and API keys are hidden while typing.
+- TUI: commands use the `--timeout` of the session, and the menu entry for `config use` says that it applies from the next start.
 - The message after a timeout says that the printer may still be running the command. It used to suggest trying again.
 
 ## 0.2.1 (unreleased)

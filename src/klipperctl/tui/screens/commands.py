@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, ClassVar
 
-from textual.app import ComposeResult
+from textual.app import App, ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import (
@@ -253,9 +254,12 @@ class _BaseCommandScreen(Screen):
         title: str,
         fields: list[tuple[str, str, bool]],
         build_args: Any,
+        confirm: Callable[[dict[str, str]], str] | None = None,
     ) -> None:
         """Push an input form screen for commands that need arguments."""
-        self.app.push_screen(InputFormScreen(title=title, fields=fields, callback=build_args))
+        self.app.push_screen(
+            InputFormScreen(title=title, fields=fields, callback=build_args, confirm=confirm)
+        )
 
     def _select_and_execute(
         self,
@@ -384,6 +388,21 @@ class SelectionScreen(ModalScreen[str]):
 # --- Input Form Screen ---
 
 
+def _run(app: App[Any], args: list[str], title: str) -> None:
+    from klipperctl.tui.app import KlipperApp
+
+    if isinstance(app, KlipperApp):
+        app.run_cli_command(args, title)
+
+
+_SECRET_FIELDS = ("Password", "API Key")
+
+
+def _field_id(name: str) -> str:
+    """Widget ids can't contain spaces."""
+    return f"field-{name.replace(' ', '-')}"
+
+
 class InputFormScreen(ModalScreen):
     """Modal form for collecting command arguments."""
 
@@ -423,12 +442,14 @@ class InputFormScreen(ModalScreen):
         title: str,
         fields: list[tuple[str, str, bool]],
         callback: Any,
+        confirm: Callable[[dict[str, str]], str] | None = None,
         **kwargs: object,
     ) -> None:
         super().__init__(**kwargs)
         self._title = title
         self._fields = fields  # (name, placeholder, required)
         self._callback = callback
+        self._confirm = confirm  # the question to ask before running the command
 
     def compose(self) -> ComposeResult:
         from textual.containers import Horizontal
@@ -438,7 +459,11 @@ class InputFormScreen(ModalScreen):
             for name, placeholder, _required in self._fields:
                 with Vertical(classes="form-field"):
                     yield Label(name)
-                    yield Input(placeholder=placeholder, id=f"field-{name}")
+                    yield Input(
+                        placeholder=placeholder,
+                        password=name in _SECRET_FIELDS,
+                        id=_field_id(name),
+                    )
             with Horizontal(id="form-buttons"):
                 yield Button("Execute", variant="success", id="form-submit")
                 yield Button("Cancel", variant="primary", id="form-cancel")
@@ -450,7 +475,7 @@ class InputFormScreen(ModalScreen):
         if event.button.id == "form-submit":
             values: dict[str, str] = {}
             for name, _placeholder, required in self._fields:
-                inp = self.query_one(f"#field-{name}", Input)
+                inp = self.query_one(f"#{_field_id(name)}", Input)
                 val = inp.value.strip()
                 if required and not val:
                     self.notify(f"{name} is required", severity="error")
@@ -458,12 +483,18 @@ class InputFormScreen(ModalScreen):
                 values[name] = val
             args = self._callback(values)
             if args is not None:
-                self.dismiss()
-                from klipperctl.tui.app import KlipperApp
-
                 app = self.app
-                if isinstance(app, KlipperApp):
-                    app.run_cli_command(args, self._title)
+                message = self._confirm(values) if self._confirm else None
+                self.dismiss()
+                if message is None:
+                    _run(app, args, self._title)
+                else:
+                    # Called by the app: an answer meant for this closed form would be lost.
+                    app.call_later(
+                        app.push_screen,
+                        ConfirmModal(message),
+                        lambda confirmed: _run(app, args, self._title) if confirmed else None,
+                    )
 
 
 # --- API Fetch Functions for Selection Lists ---
@@ -688,10 +719,18 @@ class FilesCommandScreen(_BaseCommandScreen):
                 ),
             )
         elif cmd_name == "download":
+
+            def _ask_where(filename: str) -> None:
+                self._prompt_and_execute(
+                    "Download File",
+                    [("Save as", "Local file path, replaced if it exists", True)],
+                    lambda v: ["files", "download", filename, "--output", v["Save as"]],
+                )
+
             self._select_and_execute(
                 "Download File — Select File",
                 _fetch_file_list,
-                lambda v: ["files", "download", v],
+                _ask_where,
             )
         elif cmd_name == "delete":
             self._select_then_confirm(
@@ -719,21 +758,11 @@ class FilesCommandScreen(_BaseCommandScreen):
                 lambda v: ["files", "mkdir", v["Path"]],
             )
         elif cmd_name == "rmdir":
-
-            def _prompt_rmdir() -> None:
-                self._prompt_and_execute(
-                    "Remove Directory",
-                    [("Path", "Directory path", True)],
-                    lambda v: ["files", "rmdir", v["Path"], "--force", "--yes"],
-                )
-
-            def _on_confirm_rmdir(confirmed: bool) -> None:
-                if confirmed:
-                    _prompt_rmdir()
-
-            self.app.push_screen(
-                ConfirmModal("Are you sure you want to remove a directory?"),
-                _on_confirm_rmdir,
+            self._prompt_and_execute(
+                "Remove Directory",
+                [("Path", "Directory path", True)],
+                lambda v: ["files", "rmdir", v["Path"], "--force", "--yes"],
+                confirm=lambda v: f"Remove '{v['Path']}' and everything in it?",
             )
         elif cmd_name == "thumbnails":
             self._select_and_execute(
@@ -989,7 +1018,7 @@ class ConfigCommandScreen(_BaseCommandScreen):
         ("set", "Set a configuration value"),
         ("add-printer", "Add a printer profile"),
         ("remove-printer", "Remove a printer profile"),
-        ("use", "Switch active printer"),
+        ("use", "Set the default printer (used from the next start)"),
     ]
 
     def _run_command(self, cmd_name: str) -> None:
@@ -1038,10 +1067,12 @@ class ConfigCommandScreen(_BaseCommandScreen):
 
                 def _on_selected(value: str) -> None:
                     if value:
-                        self._execute_cli(["config", "use", value], "Switch Printer")
+                        self._execute_cli(["config", "use", value], "Default Printer")
 
                 self.app.push_screen(
-                    SelectionScreen(title="Switch Printer — Select Profile", items=profiles),
+                    SelectionScreen(
+                        title="Default Printer (used from the next start)", items=profiles
+                    ),
                     _on_selected,
                 )
             else:

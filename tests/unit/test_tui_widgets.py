@@ -707,8 +707,8 @@ class TestDashboardConsoleBackfill:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_history_entry({"time": 1700000000.0, "type": "command", "message": "G28"})
@@ -722,8 +722,8 @@ class TestDashboardConsoleBackfill:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_history_entry({"time": 1700000000.0, "type": "response", "message": "ok"})
@@ -738,8 +738,8 @@ class TestDashboardConsoleBackfill:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_history_entry({"time": 1700000000.0, "type": "command", "message": ""})
@@ -1052,8 +1052,8 @@ class TestDashboardConsoleLiveTail:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_live_entry({"type": "command", "message": "G28"})
@@ -1067,8 +1067,8 @@ class TestDashboardConsoleLiveTail:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_live_entry({"type": "response", "message": "ok"})
@@ -1082,8 +1082,8 @@ class TestDashboardConsoleLiveTail:
         captured: list[str] = []
 
         class _Harness(DashboardConsoleWidget):
-            def _write(self, markup: str) -> None:  # type: ignore[override]
-                captured.append(markup)
+            def _write(self, *parts: tuple[str, str]) -> None:
+                captured.extend(f"{style}: {text}" for text, style in parts)
 
         w = _Harness()
         w.append_live_entry({"type": "command", "message": ""})
