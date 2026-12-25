@@ -1,6 +1,6 @@
 # klipperctl CLI Reference
 
-Every command and option in klipperctl 0.3.0. `tests/unit/test_cli_docs.py` checks this file against the code.
+Every command and option in klipperctl 0.4.0. `tests/unit/test_cli_docs.py` checks this file against the code.
 
 ## Command Tree
 

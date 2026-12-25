@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-24)
+
+**Breaking change**
+
+- `--json` leaves out a heater for which Klipper sends no values, for example `heater_bed` on a printer without a bed. In 0.3.0, `printer status --json` printed it with `null` values, and `printer temps --json` with 0.0. What to change: a script that reads `heater_bed` on such a printer checks first whether it is there.
+
+**Other changes**
 
 - New temperature charts in the TUI, with a scale, a time axis and the target. They show the last 10 minutes, from the start, because Moonraker keeps the values. The old ones had no scale beside them, and a bed at 60.2 °C with target 60 was drawn as if it were 2 °C too warm.
 - The charts need braille characters in the terminal font. New: `tui --no-charts` or `KLIPPERCTL_NO_CHARTS=1` shows numbers only. The Linux console always gets numbers only.
@@ -8,7 +14,6 @@
 - When Klipper isn't ready, the dashboard says so on its first line until it is, with Klipper's message. After an emergency stop during a print, it used to say "paused" with the old targets, and nothing about the shutdown.
 - In that state, the dashboard and `printer status` call the print "Interrupted", and show targets as "off (was 210)". `printer temps` does that for targets too, and says first why Klipper isn't ready; after a config error it used to print an empty table. `--json` still has Klipper's own values.
 - `printer status` and the TUI work when Klipper sends no values for a heater, for example on a printer without a heated bed or after a config error. `printer status` stopped with a `TypeError` in 0.2.0 and 0.3.0. `printer temps` did in 0.2.0, and showed 0.0°C in 0.3.0; now it leaves the heater out.
-- `--json` leaves such a heater out too. In 0.3.0, `printer status --json` printed it with `null` values, and `printer temps --json` with 0.0. What to change: a script that reads `heater_bed` on a printer without a bed checks first whether it is there.
 - TUI: the full console and the forms open with the cursor in the text field. Letters used to act as shortcuts in the console, so "m117 q" quit the TUI, and to get lost in a form.
 - The TUI notices within about 5 seconds that the printer is back. After an outage of some minutes, that took up to 30 seconds. While the printer is away, each error message pops up once, also when several take turns.
 
