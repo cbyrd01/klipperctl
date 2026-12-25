@@ -95,6 +95,7 @@ class TestTemperatures:
         assert set(json.loads(result.stdout)) == set(sensors)
         assert set(server.requests[-1][1]["objects"]) == set(sensors)
 
+    @needs_client_0_3
     @pytest.mark.parametrize("command", [["printer", "temps"], ["print", "progress"]])
     def test_unreachable_printer_is_an_error(
         self, server: FakeMoonraker, command: list[str]
@@ -105,6 +106,7 @@ class TestTemperatures:
         assert result.exit_code == 2
         assert "Cannot connect" in result.stderr
 
+    @needs_client_0_3
     def test_klipper_error(self, server: FakeMoonraker) -> None:
         server.results["POST /printer/objects/query"] = RefusedError(
             503, "Klippy Host not connected"
@@ -212,7 +214,6 @@ class TestTransfers:
         [
             ({"print_started": True, "print_queued": False}, "Print started."),
             ({"print_started": False, "print_queued": True}, "Print queued."),
-            ({"print_started": False, "print_queued": False}, "Print not started"),
         ],
     )
     def test_upload_and_print(

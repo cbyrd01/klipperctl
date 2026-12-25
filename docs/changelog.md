@@ -2,6 +2,14 @@
 
 ## 0.3.0 (unreleased)
 
+**Breaking changes**
+
+- `files upload --print` exits with 1 when the print didn't start. A queued print still exits with 0. What to change: a script that only cares about the upload can upload without `--print`, or read `print_started` and `print_queued` from `--json`.
+
+**Other changes**
+
+- The exit code tables in the README and `docs/CLI.md` match what the program does. They listed 3 for every user error and 130 for Ctrl+C.
+- `print cancel` still asks when Klipper refuses the query for the progress, and reports an unreachable printer before it asks.
 - Python 3.9 is the oldest supported version, for the TUI too. 3.8 is dropped.
 - `docs/CLI.md` covers every command and option, and a test keeps it that way.
 - The `dev` extra is gone. Development uses `uv sync --extra tui`; see the README.
@@ -15,7 +23,7 @@
 - `server logs-rollover` works without `--app`, and fails when a log couldn't be rolled over.
 - `server logs --watch` works when the printer's clock differs from the computer's.
 - Several `server console` sessions can run at once. A refused API key gives a message instead of a traceback.
-- `files upload --print` says when the print was queued or not started.
+- `files upload --print` says when the print was queued.
 - `files download` without `--output` writes only the file to stdout. The progress bar and an extra newline used to end up in it.
 - Text from the printer is shown as it is. Names and messages with brackets, such as `[/home/pi]`, used to vanish or stop the command, and control codes reached the terminal.
 - Printer profiles can have any name. A space or a dot used to break the config file, and with it every later command.

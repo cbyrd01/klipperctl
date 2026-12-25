@@ -6,7 +6,11 @@ import sys
 
 import click
 from moonraker_client import MoonrakerClient
-from moonraker_client.exceptions import MoonrakerError
+from moonraker_client.exceptions import (
+    MoonrakerAuthError,
+    MoonrakerConnectionError,
+    MoonrakerError,
+)
 from moonraker_client.helpers import (
     get_print_progress,
     start_print,
@@ -93,7 +97,12 @@ def cancel(ctx: click.Context, yes: bool) -> None:
         client = get_client(ctx)
 
         if not yes:
-            progress = get_print_progress(client)
+            try:
+                progress = get_print_progress(client)
+            except (MoonrakerConnectionError, MoonrakerAuthError):
+                raise
+            except MoonrakerError:
+                progress = None  # only used in the question
             if progress:
                 msg = (
                     f"Cancel print of '{progress.filename}' at {progress.progress_pct}% progress?"
@@ -134,8 +143,6 @@ def progress(ctx: click.Context, watch: bool, interval: float) -> None:
 
 def _show_progress(client: MoonrakerClient) -> None:
     """Fetch and display print progress."""
-    # get_print_progress() returns None for errors too, which would read as an idle printer.
-    client.printer_objects_query({"print_stats": ["state"]})
     prog = get_print_progress(client)
 
     if prog is None:

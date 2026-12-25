@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from klipperctl.output import (
     is_json_mode,
     make_table,
     output,
+    output_error,
     output_json,
     plain,
     print_table,
@@ -214,10 +216,11 @@ def upload(
             console.print("Print started.")
         elif result.get("print_queued"):
             console.print("Print queued.")
-        else:
-            console.print("[yellow]Print not started. The printer is busy or not ready.[/yellow]")
 
     output(result, _human)
+    if start_print and not (result.get("print_started", True) or result.get("print_queued")):
+        output_error("The file is uploaded, but the print was not started. Is the printer busy?")
+        sys.exit(1)
 
 
 @files.command()

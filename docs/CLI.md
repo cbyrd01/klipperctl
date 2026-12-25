@@ -140,11 +140,10 @@ These options apply to all commands and must appear before the command name.
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success |
-| 1 | Moonraker API error (invalid request, file not found, etc.) |
-| 2 | Connection, authentication, or timeout error |
-| 3 | User input error (bad arguments, missing file) |
-| 130 | Interrupted (Ctrl+C during `--watch` or confirmation) |
+| 0 | Success. Also Ctrl+C while watching, and `files upload --print` when the print was queued |
+| 1 | Moonraker refused or failed the command, a wait timed out, or `files upload --print` uploaded the file but the print didn't start. Also a declined confirmation, and Ctrl+C otherwise |
+| 2 | Wrong usage, such as an unknown option, a missing argument or local file, or a config file that can't be read. Also a printer that can't be reached, a refused API key, or no answer within `--timeout` |
+| 3 | `print start` with a file that isn't on the printer |
 
 ---
 
