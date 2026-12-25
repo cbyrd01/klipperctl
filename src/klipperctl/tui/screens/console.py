@@ -56,6 +56,9 @@ class ConsoleScreen(Screen):
         ("escape", "app.pop_screen", "Back"),
     ]
 
+    # The log would be first, and typed letters would act as shortcuts.
+    AUTO_FOCUS = "Input"
+
     DEFAULT_CSS = """
     ConsoleScreen {
         layout: vertical;
