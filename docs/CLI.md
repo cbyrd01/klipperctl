@@ -1030,6 +1030,7 @@ klipperctl tui [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--printer TEXT` | Printer profile to connect to |
+| `--no-charts` | Show temperatures as numbers only, for a terminal font without braille characters (env: `KLIPPERCTL_NO_CHARTS=1`) |
 
 `Ctrl+O` is the emergency stop. It works on every screen, also while you type or a dialog is open, and never asks. See [TUI.md](TUI.md#emergency-stop).
 

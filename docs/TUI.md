@@ -43,11 +43,11 @@ The default screen showing real-time printer status:
 │ Connected: http://printer:7125              │
 ├──────────────────────┬──────────────────────┤
 │  Printer Status      │  Temperatures        │
-│  State: Printing     │  Hotend: 210/210°C   │
-│  File: benchy.gcode  │  Bed:     60/60°C    │
-│  ████████████ 73%    │  Chamber:  45°C      │
-│  Elapsed: 1h 23m     │  ▁▂▃▅▆▇█▇▆▅ (trend) │
-│  ETA: 32m            │                      │
+│  State: Printing     │  Hotend 210.0 °C     │
+│  File: benchy.gcode  │  215 ┤               │
+│  ████████████ 73%    │  210 ┤⠴⠒⠦⠴⠒⠦⠴⠒⠦⠖⠲⠤⠖⠲⠤│
+│  Elapsed: 1h 23m     │  205 ┤               │
+│  ETA: 32m            │  Bed     60.2 °C     │
 ├──────────────────────┴──────────────────────┤
 │  ^o EMERGENCY STOP  c Full console  m Comm… │
 └─────────────────────────────────────────────┘
@@ -56,10 +56,21 @@ The default screen showing real-time printer status:
 Features:
 - **Printer status**: Current state with color coding (green=ready, cyan=printing, yellow=paused, red=error)
 - **Print progress**: Progress bar, filename, elapsed time, and ETA
-- **Temperature display**: All heaters and sensors with current/target readings
-- **Temperature sparkline**: Visual trend of the primary heater over time
+- **Temperatures**: Every heater and sensor with its temperature, target, the difference, and the trend in °C per second. See [Temperature charts](#temperature-charts)
 - **Klipper's state**: While Klipper is shut down, starting, disconnected or reports an error, the first line says so in red, with its message. A print that was running is shown as "Interrupted", and heater targets as "off (was 210)"
 - **Auto-refresh**: Data polls every 2 seconds; press `r` for manual refresh
+
+#### Temperature charts
+
+The hotend and the bed have a chart, and so does any other heater that is on.
+
+- The chart shows the last 10 minutes, now at the right. `╌` is the target.
+- The scale is at the left. It is the target ±5 °C when the temperature has been close to it for the whole 10 minutes, and wider otherwise. It grows at once and shrinks after 30 seconds.
+- A column covers 10 to 20 seconds and shows the lowest and the highest value in it, so short dips are visible.
+- Moonraker keeps the last 20 minutes by default, and the chart starts with them. If it has none, the chart starts empty. While there were no values, for example because the printer was unreachable, the line has a gap.
+- Charts need room. When there isn't enough for all, a heater that is on gets one first, and the others show numbers. In a terminal with fewer than 30 rows, the console is smaller to leave more room.
+
+The line is drawn with braille characters. `⣀⡤⠴⠚⠉⠒⠦⣄` should look like a thin curve. If it doesn't, your terminal font has none: use `klipperctl tui --no-charts`, or set `KLIPPERCTL_NO_CHARTS=1`. On the Linux console (`TERM=linux`) the charts are off already.
 
 ### Console (c)
 
@@ -150,6 +161,7 @@ tui/
 ├── __init__.py
 ├── app.py              # Main KlipperApp (Textual App subclass)
 ├── stop.py             # Emergency stop: key and result message
+├── history.py          # Temperatures of the last 10 minutes
 ├── screens/
 │   ├── __init__.py
 │   ├── dashboard.py    # Status + temperature dashboard
@@ -158,7 +170,8 @@ tui/
 └── widgets/
     ├── __init__.py
     ├── status.py       # PrinterStatusWidget (state, progress, ETA)
-    └── temperatures.py # TemperatureWidget (readings + sparkline)
+    ├── heater_chart.py # Scale and drawing of a temperature chart
+    └── temperatures.py # TemperatureWidget (readings and charts)
 ```
 
 Key design decisions:

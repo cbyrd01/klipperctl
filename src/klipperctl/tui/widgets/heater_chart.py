@@ -1,273 +1,223 @@
-"""Per-heater temperature chart with a target-setpoint reference line.
+"""Draws the temperature of a heater over time, with a scale and a time axis.
 
-TUI cells can't anti-alias overlapping series the way Mainsail's SVG
-chart does, so instead of one combined graph we render one compact
-chart per heater. Each chart draws:
-
-- A history of the current temperature as a block-character line
-  (newest sample on the right, right-aligned when history is shorter
-  than the chart width).
-- The current target temperature as a horizontal magenta reference
-  line spanning the full chart width.
-- A header row above the chart showing the friendly heater name,
-  the current reading, the target reading, and the autoscaled Y-axis
-  range so the reader can interpret the chart without axis labels.
-
-The Y-axis is autoscaled to always include both the history min/max
-AND the target so the target line is never clipped. A minimum range
-of 10 °C is enforced so tiny fluctuations don't look dramatic.
+The line is made of braille characters, which have 2x4 dots per cell. In a scale of 10 °C
+and 7 rows, a dot is 0.4 °C.
 """
 
 from __future__ import annotations
 
 import math
-from collections import deque
 
 from rich.text import Text
-from textual.reactive import reactive
-from textual.widget import Widget
 
-#: Default number of samples kept in history. At a 2 s poll interval this
-#: is 2 minutes of data, enough to see a heat-up cycle complete.
-DEFAULT_MAX_HISTORY = 120
+from klipperctl.output import printable
+from klipperctl.tui.history import WINDOW, Sample
 
-#: Height of the chart body in rows (excludes the header line).
-DEFAULT_CHART_HEIGHT = 6
+#: Columns of the scale at the left.
+GUTTER = 5
 
-#: Minimum Y-axis span in degrees. Without this, a stable printer with
-#: sub-degree noise would render as a single row with huge swings.
-_MIN_RANGE = 10.0
+_SPANS = (10, 20, 50, 100, 200, 250, 300, 400, 500, 1000, 2000)
+_DOTS = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))
 
-#: Padding above/below the min/max so the line isn't right at the edge.
-_PAD = 2.0
+Cell = tuple[str, str]
 
 
-def _compute_bounds(history: list[float], target: float) -> tuple[float, float]:
-    """Return ``(lo, hi)`` bounds that include all history plus the target.
+class Scale:
+    """The range of temperatures that a chart shows.
 
-    - Empty history with no target: ``(0, _MIN_RANGE)`` so the chart has
-      something to draw against.
-    - Empty history with a target: center on the target.
-    - Otherwise: min/max over history + target, padded by ``_PAD`` on
-      each side, with a minimum span of ``_MIN_RANGE``.
+    It grows at once when a value doesn't fit, and shrinks only after a while, so that the
+    chart doesn't jump.
     """
-    values = [v for v in history if v is not None and not math.isnan(v)]
-    if target > 0:
-        values.append(target)
 
-    if not values:
-        return 0.0, _MIN_RANGE
+    SHRINK_AFTER = 30.0  # seconds
 
-    lo = min(values) - _PAD
-    hi = max(values) + _PAD
+    def __init__(self) -> None:
+        self._range: tuple[float, float] | None = None
+        self._too_large_since: float | None = None
 
-    span = hi - lo
-    if span < _MIN_RANGE:
-        mid = (lo + hi) / 2
-        lo = mid - _MIN_RANGE / 2
-        hi = mid + _MIN_RANGE / 2
-
-    # Never let the low bound drop below 0 — negative temperatures
-    # confuse the header readout and the chart cells don't care.
-    if lo < 0:
-        shift = -lo
-        lo = 0.0
-        hi += shift
-
-    return lo, hi
+    def update(self, now: float, values: list[float], target: float) -> tuple[float, float]:
+        """The range for the visible values and the current target (0 if there is none)."""
+        needed = [*values, target] if target > 0 else values or [20.0]
+        ideal = _ideal_range(min(needed), max(needed), target)
+        if self._range is None or min(needed) < self._range[0] or max(needed) > self._range[1]:
+            self._range = ideal
+        if ideal == self._range:
+            self._too_large_since = None
+        elif self._too_large_since is None:
+            self._too_large_since = now
+        elif now - self._too_large_since >= self.SHRINK_AFTER:
+            self._range, self._too_large_since = ideal, None
+        return self._range
 
 
-def _temp_to_row(temp: float, lo: float, hi: float, height: int) -> int:
-    """Map a temperature to a row index (0 = top, height-1 = bottom).
+def _ideal_range(lowest: float, highest: float, target: float) -> tuple[float, float]:
+    if target > 0:  # in the middle, if everything is close to it
+        middle = round(target)
+        for half in (5, 10):
+            if middle - half <= lowest and highest <= middle + half:
+                return middle - half, middle + half
+    for span in _SPANS:
+        low = math.floor(lowest / (span / 2)) * span // 2
+        if highest <= low + span:
+            return low, low + span
+    return lowest, highest
 
-    Clamps out-of-range temperatures to the chart edges.
+
+def draw_line(
+    samples: list[Sample],
+    now: float,
+    columns: int,
+    rows: int,
+    low: float,
+    high: float,
+    gap: float,
+) -> list[list[Cell]]:
+    """The line and the target as rows of ``(character, style)``, newest at the right.
+
+    Samples more than ``gap`` seconds apart are not connected.
     """
-    if height <= 0:
-        return 0
-    if hi <= lo:
-        return height - 1
-    frac = (temp - lo) / (hi - lo)
-    row = round((height - 1) * (1 - frac))
-    return max(0, min(height - 1, row))
+    width, height = columns * 2, rows * 4
+    seconds_per_dot = WINDOW / width
+    newest = math.floor(now / seconds_per_dot)
+    dots = [[0] * columns for _ in range(rows)]
+    targets = [0.0] * columns
+
+    def to_y(value: float) -> int:
+        y = round((height - 1) * (1 - (value - low) / (high - low)))
+        return max(0, min(height - 1, y))
+
+    def mark(x: int, y_from: int, y_to: int, target: float) -> None:
+        if not 0 <= x < width:
+            return
+        for y in range(min(y_from, y_to), max(y_from, y_to) + 1):
+            dots[y // 4][x // 2] |= _DOTS[y % 4][x % 2]
+        targets[x // 2] = target
+
+    previous: tuple[int, Sample] | None = None
+    for sample in samples:
+        x = width - 1 - (newest - math.floor(sample.time / seconds_per_dot))
+        y = to_y(sample.temperature)
+        if previous is None or sample.time - previous[1].time > gap:
+            mark(x, y, y, sample.target)
+        else:
+            old_x, old = previous
+            last_y = to_y(old.temperature)
+            steps = max(1, x - old_x)
+            for step in range(1, steps + 1):
+                part = old.temperature + (sample.temperature - old.temperature) * step / steps
+                mark(x - steps + step, last_y, to_y(part), sample.target)
+                last_y = to_y(part)
+        previous = x, sample
+
+    cells: list[list[Cell]] = [[(" ", "")] * columns for _ in range(rows)]
+    for column, target in enumerate(targets):
+        if low <= target <= high and target > 0:
+            cells[to_y(target) // 4][column] = ("╌", "magenta")
+        for row in range(rows):
+            if dots[row][column]:
+                cells[row][column] = (chr(0x2800 + dots[row][column]), "bold")
+    return cells
 
 
-def _current_style(current: float, target: float) -> str:
-    """Color code the current-temperature line relative to the target."""
-    if target <= 0:
-        return "dim"
-    if abs(current - target) < 3:
-        return "bold green"
-    return "bold yellow"
-
-
-def _friendly_heater(name: str) -> str:
-    """Short, friendly display label for a Klipper heater name."""
-    mapping = {
-        "extruder": "Hotend",
-        "heater_bed": "Bed",
-    }
-    if name in mapping:
-        return mapping[name]
-    if name.startswith("extruder") and name[len("extruder") :].strip().isdigit():
-        return f"Hotend ({name[len('extruder') :].strip()})"
-    if name.startswith("heater_generic "):
-        return f"Heater ({name[len('heater_generic ') :]})"
-    if name.startswith("temperature_sensor "):
-        return name[len("temperature_sensor ") :]
-    if name.startswith("temperature_fan "):
-        return f"Fan ({name[len('temperature_fan ') :]})"
-    return name
-
-
-def _render_heater_chart(
-    name: str,
-    current: float,
-    target: float,
-    history: list[float],
-    *,
+def render_chart(
+    samples: list[Sample],
+    now: float,
     width: int,
-    height: int = DEFAULT_CHART_HEIGHT,
-    heaters_off: bool = False,
+    rows: int,
+    low: float,
+    high: float,
+    gap: float,
+    style: str = "",
 ) -> Text:
-    """Build a Rich ``Text`` renderable for a single heater chart.
-
-    Layout::
-
-        Hotend                    210.3 / 210 °C   [200-220]
-        ░░░░░░░░░░░░░░░░░░░░█████
-        ------------------█------    (target line; magenta)
-                      ████
-                  ████
-
-    The first row is the header. The following ``height`` rows are the
-    chart body. The current-temperature line is drawn with full-block
-    characters in a color that reflects proximity to target. The target
-    line is drawn first so the current line visually overlays it.
-    """
-    display_name = _friendly_heater(name)
-    old_target = target if heaters_off else 0.0
-    if heaters_off:
-        target = 0.0
-    lo, hi = _compute_bounds(history, target)
-
-    # ------- Header -------
+    """The chart with its scale, and the time axis below: ``rows + 1`` lines."""
+    columns = width - GUTTER
+    labels = {0: high, rows // 2: (low + high) / 2, rows - 1: low}
     text = Text()
-    text.append(f" {display_name:<10}", style="bold")
-    if old_target <= 0:  # leaves room for the text below
-        text.append(" " * 3)
-    current_style = _current_style(current, target)
-    if target > 0:
-        text.append(f"{current:6.1f}", style=current_style)
-        text.append(" / ", style="dim")
-        text.append(f"{target:5.1f} °C", style="magenta")
-    else:
-        text.append(f"{current:6.1f} °C", style="dim")
-        if old_target > 0:
-            text.append(f" off (was {old_target:.0f})", style="dim")
-    text.append(f"    [{lo:.0f}-{hi:.0f}]", style="dim")
-    text.append("\n")
-
-    if width <= 0 or height <= 0:
-        return text
-
-    # ------- Grid -------
-    # Cells are (char, style). Background is a middle-dot so empty cells
-    # are visibly distinct from the chart rows but don't compete with
-    # the line or target reference.
-    blank = (" ", "dim")
-    grid: list[list[tuple[str, str]]] = [[blank for _ in range(width)] for _ in range(height)]
-
-    # Draw target reference line first — a horizontal run of ─ cells.
-    if target > 0 and lo <= target <= hi:
-        target_row = _temp_to_row(target, lo, hi, height)
-        for c in range(width):
-            grid[target_row][c] = ("─", "magenta")
-
-    # Draw the current-temperature line, right-aligned so the newest
-    # sample sits in the rightmost column and older samples fall off
-    # the left edge when history exceeds chart width.
-    points: list[float] = list(history)[-width:]
-    start_col = width - len(points)
-    for i, temp in enumerate(points):
-        col = start_col + i
-        if 0 <= col < width:
-            row = _temp_to_row(temp, lo, hi, height)
-            grid[row][col] = ("█", current_style)
-
-    # ------- Render grid -------
-    for r, row in enumerate(grid):
-        for ch, style in row:
-            text.append(ch, style=style)
-        if r < height - 1:
-            text.append("\n")
-
+    for number, row in enumerate(draw_line(samples, now, columns, rows, low, high, gap)):
+        label = f"{labels[number]:>3.0f} ┤" if number in labels else "    │"
+        text.append(label, style="dim")
+        for char, cell_style in row:
+            text.append(char, style=style if cell_style == "bold" else cell_style)
+        text.append("\n")
+    text.append("    └" + _time_axis(columns), style="dim")
     return text
 
 
-class HeaterChart(Widget):
-    """Textual widget wrapping a per-heater chart.
+def _time_axis(columns: int) -> str:
+    axis = ["─"] * columns
+    start, middle = f"{WINDOW / 60:.0f} min ago", f"{WINDOW / 120:.0f} min"
+    axis[: len(start)] = start
+    half = columns // 2
+    if half > len(start) and half + len(middle) < columns - 3:
+        axis[half : half + len(middle)] = middle
+    axis[-3:] = "now"
+    return "".join(axis)
 
-    The widget maintains its own history deque and re-renders on every
-    ``update_data`` call. ``render()`` pulls the current terminal width
-    from ``self.size`` so the chart grows with the terminal.
+
+def friendly_name(name: str) -> str:
+    """Short label for a Klipper heater or sensor."""
+    if name == "heater_bed":
+        return "Bed"
+    if name.startswith("extruder"):
+        return f"Hotend {name[len('extruder') :]}".strip()
+    kind, _, own_name = name.partition(" ")
+    if kind in ("heater_generic", "temperature_sensor"):
+        return printable(own_name)
+    if kind == "temperature_fan":
+        return f"Fan ({printable(own_name)})"
+    return printable(name)
+
+
+def line_style(temperature: float, target: float) -> str:
+    """Green at the target, yellow on the way, cyan without one."""
+    if target <= 0:
+        return "cyan"
+    return "bold green" if abs(temperature - target) < 3 else "bold yellow"
+
+
+def _trend(samples: list[Sample]) -> float:
+    """Degrees per second over the last ten seconds, or 0 if they aren't known."""
+    if not samples:
+        return 0.0
+    newest = samples[-1]
+    recent = [s for s in samples if 5 <= newest.time - s.time <= 12]
+    if not recent:
+        return 0.0
+    return (newest.temperature - recent[0].temperature) / (newest.time - recent[0].time)
+
+
+def reading(
+    label: str,
+    temperature: float,
+    target: float | None,
+    *,
+    samples: list[Sample],
+    width: int,
+    heaters_off: bool = False,
+) -> Text:
+    """One line with the numbers, and as many details as fit.
+
+    ``target`` is 0 for a heater that is off, and None for a sensor.
     """
-
-    DEFAULT_CSS = """
-    HeaterChart {
-        height: auto;
-        margin-bottom: 1;
-    }
-    """
-
-    # Reactive triggers so Textual re-renders automatically when set.
-    current = reactive(0.0)
-    target = reactive(0.0)
-
-    def __init__(
-        self,
-        heater_name: str,
-        *,
-        max_history: int = DEFAULT_MAX_HISTORY,
-        chart_height: int = DEFAULT_CHART_HEIGHT,
-        **kwargs: object,
-    ) -> None:
-        super().__init__(**kwargs)
-        self._heater_name = heater_name
-        self._max_history = max_history
-        self._chart_height = chart_height
-        self._history: deque[float] = deque(maxlen=max_history)
-        self._heaters_off = False
-
-    @property
-    def heater_name(self) -> str:
-        return self._heater_name
-
-    @property
-    def history(self) -> list[float]:
-        return list(self._history)
-
-    def update_data(self, current: float, target: float, heaters_off: bool = False) -> None:
-        """Append a sample and redraw."""
-        self._heaters_off = heaters_off
-        self._history.append(float(current))
-        self.current = float(current)
-        self.target = float(target)
-        self.refresh()
-
-    def render(self) -> Text:
-        # `self.size.width` is valid once the widget is mounted. Fall back
-        # to a sensible default so unit tests that render before mount
-        # still get a reasonable chart.
-        try:
-            width = max(20, self.size.width - 1)
-        except Exception:
-            width = 40
-        return _render_heater_chart(
-            self._heater_name,
-            float(self.current),
-            float(self.target),
-            list(self._history),
-            width=width,
-            height=self._chart_height,
-            heaters_off=self._heaters_off,
-        )
+    number = f" {temperature:5.1f} °C"
+    if len(label) + len(number) > width:
+        label = label[: max(0, width - len(number) - 1)] + "…"
+    active = target if target and not heaters_off else 0.0
+    text = Text()
+    text.append(label, style="bold")
+    text.append(number, style=line_style(temperature, active))
+    details: list[Cell] = []
+    if active:
+        details.append((f"target {active:.0f}", "magenta"))
+        details.append((f"{temperature - active:+.1f}", ""))
+    elif target is not None:
+        details.append((f"off (was {target:.0f})" if target else "off", "dim"))
+    trend = _trend(samples)
+    if target is not None and abs(trend) >= 0.1:
+        details.append((f"{trend:+.1f}/s", ""))
+    for detail, style in details:
+        if text.cell_len + 2 + len(detail) > width:
+            break
+        text.append("  ")
+        text.append(detail, style=style)
+    return text

@@ -1,167 +1,165 @@
-"""Temperature display widget for the TUI dashboard.
-
-Shows one :class:`HeaterChart` per heater that has a target setpoint
-(normally the extruder and heater_bed), plus a text-only row for any
-other temperature sensors/fans that don't have a target. Each chart
-draws the current-temperature history and the target reference line
-so the user can see, at a glance, how close the printer is to the
-requested setpoint.
-"""
+"""The temperature panel of the dashboard: numbers for all, and charts where they fit."""
 
 from __future__ import annotations
 
-from textual.app import ComposeResult
+from typing import NamedTuple
+
+from rich.text import Text
 from textual.widget import Widget
-from textual.widgets import Label, Static
 
-from klipperctl.tui.widgets.heater_chart import HeaterChart
+from klipperctl.tui.history import TemperatureHistory
+from klipperctl.tui.widgets.heater_chart import (
+    Scale,
+    friendly_name,
+    line_style,
+    reading,
+    render_chart,
+)
 
-#: Heaters we always want to give a dedicated chart to, in display order.
-#: Any other heater with a non-zero target gets a chart appended after.
-_PINNED_HEATERS = ("extruder", "heater_bed")
+#: They get a chart even when they are off.
+_MAIN_HEATERS = ("extruder", "heater_bed")
+_HEATERS = ("extruder", "heater_bed", "heater_generic")
+
+_MIN_ROWS, _MAX_ROWS = 5, 11  # odd, so that the middle of the scale has a row
+_MIN_WIDTH = 28
+
+Readings = dict[str, "tuple[float, float | None]"]
+
+
+class Plan(NamedTuple):
+    """Which heaters get a chart, and how many rows of it."""
+
+    charts: tuple[str, ...]
+    rows: int
+    blank_lines: bool
+
+
+def plan_charts(heaters: list[str], lines: int, height: int) -> Plan:
+    """Fit charts below the ``lines`` of numbers, for the first heaters if not for all."""
+    free = height - lines
+    for count in range(len(heaters), 0, -1):
+        rows = free // count - 1  # one for the time axis
+        rows = min(_MAX_ROWS, rows - 1 + rows % 2)
+        if rows >= _MIN_ROWS:
+            blank_lines = free - count * (rows + 1) >= count
+            return Plan(tuple(heaters[:count]), rows, blank_lines)
+    return Plan((), 0, False)
 
 
 class TemperatureWidget(Widget):
-    """Container that composes per-heater charts and a text readings row."""
+    """Shows the temperature of each heater and sensor.
+
+    The numbers of all of them come first. Charts get the rows that are left.
+    """
 
     DEFAULT_CSS = """
     TemperatureWidget {
-        height: auto;
-        padding: 1;
+        height: 100%;
+        padding: 0 1;
         border: solid $primary;
-    }
-    TemperatureWidget #temp-title {
-        text-style: bold;
-        margin-bottom: 1;
-    }
-    TemperatureWidget #temp-extras {
-        height: auto;
-        margin-top: 1;
+        border-title-style: bold;
     }
     """
 
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-        self._heater_data: dict[str, tuple[float, float]] = {}
-        # Charts for heaters we've seen. Built lazily on first update so
-        # the widget stays empty (no chart slots) until real data arrives.
-        self._charts: dict[str, HeaterChart] = {}
+    BORDER_TITLE = "Temperatures"
 
-    def compose(self) -> ComposeResult:
-        yield Static("Temperatures", id="temp-title")
-        # Charts are appended here when update_temperatures first sees a
-        # heater with a target setpoint.
-        yield Static("Waiting for data...", id="temp-placeholder")
-        # Extras row for text-only sensors (temperature_sensor, fans).
-        yield Label("", id="temp-extras")
+    def __init__(self, charts: bool = True, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self._charts_enabled = charts
+        self._heater_data: Readings = {}
+        self._heaters_off = False
+        self._history = TemperatureHistory()
+        self._now = 0.0
+        self._gap = 6.0
+        self._scales: dict[str, Scale] = {}
 
     def update_temperatures(
-        self, heaters: dict[str, tuple[float, float]], heaters_off: bool = False
+        self,
+        heaters: Readings,
+        heaters_off: bool = False,
+        history: TemperatureHistory | None = None,
+        now: float = 0.0,
+        gap: float = 6.0,
     ) -> None:
-        """Update temperature readings.
+        """Show new readings.
 
         Args:
-            heaters: Dict of ``heater_name -> (current_temp, target_temp)``.
-                A ``target_temp`` of ``0`` is treated as "no target set"
-                and the heater is rendered as a text row rather than a
-                dedicated chart.
+            heaters: ``(temperature, target)`` by Klipper's name. The target is 0 for a
+                heater that is off, and None for a sensor.
             heaters_off: Klipper isn't ready. It keeps the targets, but not the power.
+            history: The samples for the charts.
+            now: The time at the right edge of the charts.
+            gap: Samples more than this many seconds apart are not connected.
         """
         self._heater_data = dict(heaters)
+        self._heaters_off = heaters_off
+        if history is not None:
+            self._history = history
+        self._now = now
+        self._gap = gap
+        self.refresh()
 
-        # Hide the placeholder the first time we see real data.
-        if heaters:
-            try:
-                placeholder = self.query_one("#temp-placeholder", Static)
-            except Exception:  # widget not yet mounted, skip silently
-                placeholder = None
-            if placeholder is not None:
-                placeholder.display = False
+    def render(self) -> Text:
+        size = self.content_size
+        return self._render_panel(size.width, size.height)
 
-        # Determine which heaters get charts. Pinned heaters (extruder,
-        # bed) always get one if they're present in the data, even with
-        # a zero target, so the user sees the chart from the moment the
-        # dashboard opens. Other heaters get a chart only if they have
-        # an active target.
-        charted_order = [h for h in _PINNED_HEATERS if h in heaters]
-        charted_set = set(charted_order)
-        for name, (_current, target) in heaters.items():
-            if name not in charted_set and target > 0:
-                charted_order.append(name)
-                charted_set.add(name)
+    def _render_panel(self, width: int, height: int) -> Text:
+        if not self._heater_data:
+            return Text("Waiting for data...", style="dim")
+        names = sorted(self._heater_data, key=_order)
+        charted = [name for name in names if self._can_have_chart(name)]
+        # With room for one chart only, a heater that is on is more interesting.
+        charted.sort(key=lambda name: not self._target(name))
+        plan = Plan((), 0, False)
+        if self._charts_enabled and width >= _MIN_WIDTH:
+            plan = plan_charts(charted, len(names), height)
 
-        # Mount any newly-seen charts. Charts are added after the title
-        # but before the extras row so the visual order stays consistent.
-        extras_anchor: Widget | None
-        try:
-            extras_anchor = self.query_one("#temp-extras", Label)
-        except Exception:  # not yet mounted
-            extras_anchor = None
+        labels = {name: friendly_name(name) for name in names}
+        label_width = min(16, max(len(label) for label in labels.values()))
+        lines: list[Text] = []
+        for name in names:
+            temperature, target = self._heater_data[name]
+            samples = self._history.samples(name)
+            lines.append(
+                reading(
+                    labels[name][:label_width].ljust(label_width),
+                    temperature,
+                    target,
+                    samples=samples,
+                    width=width,
+                    heaters_off=self._heaters_off,
+                )
+            )
+            if name in plan.charts:
+                values = [s.temperature for s in samples]
+                active = self._target(name)
+                low, high = self._scales.setdefault(name, Scale()).update(
+                    self._now, [*values, temperature], active
+                )
+                style = line_style(temperature, active)
+                chart = render_chart(
+                    samples, self._now, width, plan.rows, low, high, self._gap, style
+                )
+                lines.extend(chart.split("\n"))
+                if plan.blank_lines:
+                    lines.append(Text())
+        if len(lines) > height > 0:
+            hidden = len(lines) - height + 1
+            lines[height - 1 :] = [Text(f"… {hidden} more", style="dim")]
+        return Text("\n").join(lines)
 
-        for name in charted_order:
-            if name not in self._charts:
-                chart = HeaterChart(name, id=f"chart-{_safe_id(name)}")
-                self._charts[name] = chart
-                if extras_anchor is not None:
-                    try:
-                        self.mount(chart, before=extras_anchor)
-                    except Exception:  # fall back to append
-                        self.mount(chart)
+    def _target(self, name: str) -> float:
+        return 0.0 if self._heaters_off else self._heater_data[name][1] or 0.0
 
-        # Push data into each chart.
-        for name in charted_order:
-            chart = self._charts.get(name)
-            if chart is None:
-                continue
-            current, target = heaters[name]
-            chart.update_data(current, target, heaters_off)
-
-        # Any heater that used to have a chart but is now missing from
-        # the data: leave the chart in place with its last value so the
-        # user doesn't see flapping UI. Removing widgets on every poll
-        # would be visually noisy.
-
-        # Render the extras line (text-only sensors without targets).
-        extras_lines: list[str] = []
-        for name, (current, target) in sorted(heaters.items()):
-            if name in charted_set:
-                continue
-            display = _friendly_name(name)
-            if target > 0:
-                # Shouldn't happen since we charted everything with a
-                # target, but be defensive.
-                extras_lines.append(f"  {display}: {current:.1f}/{target:.0f}\u00b0C")
-            else:
-                extras_lines.append(f"  [dim]{display}: {current:.1f}\u00b0C[/dim]")
-
-        if extras_anchor is not None:
-            extras_anchor.update("\n".join(extras_lines))
+    def _can_have_chart(self, name: str) -> bool:
+        if name in _MAIN_HEATERS:
+            return True
+        return name.startswith(_HEATERS) and self._target(name) > 0
 
 
-def _friendly_name(name: str) -> str:
-    """Convert Klipper heater names to human-friendly labels."""
-    name_map = {
-        "extruder": "Hotend",
-        "heater_bed": "Bed",
-        "heater_generic": "Heater",
-    }
-    for prefix, label in name_map.items():
-        if name == prefix:
-            return label
-        if name.startswith(prefix + " "):
-            suffix = name[len(prefix) + 1 :]
-            return f"{label} ({suffix})"
-    if name.startswith("temperature_sensor "):
-        return name[len("temperature_sensor ") :]
-    if name.startswith("temperature_fan "):
-        return f"Fan ({name[len('temperature_fan ') :]})"
-    return name
-
-
-def _safe_id(name: str) -> str:
-    """Convert a Klipper heater name into a Textual-safe widget ID.
-
-    Textual IDs must be valid CSS identifiers — letters, digits,
-    hyphens, underscores — so replace spaces and other punctuation.
-    """
-    return "".join(c if c.isalnum() or c in ("-", "_") else "-" for c in name)
+def _order(name: str) -> tuple[int, str]:
+    """Hotends, bed, other heaters, then the rest."""
+    for position, kind in enumerate(_HEATERS):
+        if name.startswith(kind):
+            return position, name
+    return len(_HEATERS), name

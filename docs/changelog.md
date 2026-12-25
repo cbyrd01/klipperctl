@@ -2,6 +2,9 @@
 
 ## 0.4.0 (unreleased)
 
+- New temperature charts in the TUI, with a scale, a time axis and the target. They show the last 10 minutes, from the start, because Moonraker keeps the values. The old ones had no scale beside them, and a bed at 60.2 °C with target 60 was drawn as if it were 2 °C too warm.
+- The charts need braille characters in the terminal font. New: `tui --no-charts` or `KLIPPERCTL_NO_CHARTS=1` shows numbers only. The Linux console always gets numbers only.
+- The dashboard shows every heater and sensor of the printer, with the difference to the target and the trend. It used to show only the first hotend and the bed, and in an 80x24 terminal not even the bed. In terminals with fewer than 30 rows, its console is 8 rows high instead of 14.
 - When Klipper isn't ready, the dashboard says so on its first line until it is, with Klipper's message. After an emergency stop during a print, it used to say "paused" with the old targets, and nothing about the shutdown.
 - In that state, the dashboard and `printer status` call the print "Interrupted", and show targets as "off (was 210)". `--json` still has Klipper's own values.
 - The TUI and `printer status` work on a printer without a heated bed, and after a config error. They used to stop with a `TypeError`, because Klipper sends no values for a heater that it doesn't have. `printer temps` leaves such a heater out; it used to show 0.0°C.

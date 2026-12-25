@@ -19,10 +19,11 @@ from klipperctl.output import (
     print_label,
     printable,
 )
+from klipperctl.tui.history import TemperatureHistory
 from klipperctl.tui.stop import STOP_BINDING
 from klipperctl.tui.widgets.dashboard_console import DashboardConsoleWidget
 from klipperctl.tui.widgets.status import PrinterStatusWidget
-from klipperctl.tui.widgets.temperatures import TemperatureWidget
+from klipperctl.tui.widgets.temperatures import Readings, TemperatureWidget
 
 
 class DashboardScreen(Screen):
@@ -67,10 +68,17 @@ class DashboardScreen(Screen):
     #dash-console {
         height: 14;
     }
+    DashboardScreen.-short #dash-console {
+        height: 8;
+    }
     """
 
-    def __init__(self, printer_url: str = "", **kwargs: object) -> None:
+    # Below this many rows, the console leaves room for the temperatures.
+    _SHORT: ClassVar[int] = 30
+
+    def __init__(self, printer_url: str = "", charts: bool = True, **kwargs: object) -> None:
         super().__init__(**kwargs)
+        self._charts = charts
         self._printer_url = printer_url
 
     def compose(self) -> ComposeResult:
@@ -80,9 +88,12 @@ class DashboardScreen(Screen):
             with Vertical(id="left-panel"):
                 yield PrinterStatusWidget(id="printer-status")
             with Vertical(id="right-panel"):
-                yield TemperatureWidget(id="temperatures")
+                yield TemperatureWidget(charts=self._charts, id="temperatures")
         yield DashboardConsoleWidget(id="dash-console")
         yield Footer()
+
+    def on_resize(self) -> None:
+        self.set_class(self.app.size.height < self._SHORT, "-short")
 
     def action_focus_gcode(self) -> None:
         """Jump focus into the embedded gcode input (bound to ``g``)."""
@@ -189,7 +200,12 @@ class DashboardScreen(Screen):
         bar.update(Text(describe_klipper_state(state, message)))
 
     def update_temperatures(
-        self, heaters: dict[str, tuple[float, float]], heaters_off: bool = False
+        self,
+        heaters: Readings,
+        heaters_off: bool = False,
+        history: TemperatureHistory | None = None,
+        now: float = 0.0,
+        gap: float = 6.0,
     ) -> None:
         """Update the temperature widget.
 
@@ -199,7 +215,7 @@ class DashboardScreen(Screen):
             temp_widget = self.query_one("#temperatures", TemperatureWidget)
         except Exception:
             return
-        temp_widget.update_temperatures(heaters, heaters_off)
+        temp_widget.update_temperatures(heaters, heaters_off, history, now, gap)
 
     def action_refresh_data(self) -> None:
         """Trigger a manual data refresh."""

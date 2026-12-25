@@ -255,6 +255,7 @@ klipperctl includes an optional interactive terminal dashboard built with [Textu
 klipperctl tui                          # launch dashboard
 klipperctl --url http://printer:7125 tui
 klipperctl tui --printer myprinter      # use a named profile
+klipperctl tui --no-charts              # temperatures as numbers only
 ```
 
 `Ctrl+O` stops the printer at once, from every screen and without asking. The result shows at the top of the screen. If it says that no answer came, press `Ctrl+O` again or cut the power.
@@ -262,10 +263,10 @@ klipperctl tui --printer myprinter      # use a named profile
 The TUI provides:
 - **Dashboard**: Real-time printer status, progress bar, per-heater
   temperature charts, and an embedded gcode console. Each chart
-  (hotend, bed) draws the recent current-temperature history as a
-  block-character line, overlaid with a horizontal magenta reference
-  line at the target setpoint, so you can see at a glance how close
-  the printer is to the requested temperature. The embedded console
+  shows the last 10 minutes with a scale and the target, and is
+  full from the start, because Moonraker keeps the values. Without
+  braille characters in the terminal font, `--no-charts` shows
+  numbers only. The embedded console
   at the bottom lets you fire off quick commands (`G28`, `M115`,
   `M117 hello`) without leaving the dashboard: press `g` to focus
   the input, type a command, press Enter. The console pre-fills on

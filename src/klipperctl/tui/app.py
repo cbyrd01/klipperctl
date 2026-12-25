@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import inspect
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -16,6 +17,7 @@ from textual.binding import BindingType
 from textual.worker import Worker, WorkerState
 
 from klipperctl.output import KLIPPER_READY
+from klipperctl.tui.history import TemperatureHistory
 from klipperctl.tui.stop import STOP_BINDING, STOP_KEY_NAME, PressFilter, StopMessage
 
 # Textual 1.0, the oldest supported version, always reads notifications as markup.
@@ -68,6 +70,28 @@ def _klipper_problem(client: Any) -> dict[str, str] | None:
     return {"state": str(state), "state_message": str(message or "")}
 
 
+def _readings(data: dict[str, Any]) -> dict[str, tuple[float, float | None]]:
+    """``(temperature, target)`` of every heater and sensor. A sensor has no target."""
+    readings = {}
+    for name, values in data.items():
+        # Klipper answers null for a heater that it doesn't have.
+        if isinstance(values, dict) and values.get("temperature") is not None:
+            target = values.get("target")
+            readings[name] = (float(values["temperature"]), None if target is None else target)
+    return readings
+
+
+def _query(client: Any, sensors: list[str]) -> dict[str, Any]:
+    """The state of Klipper, the print and the sensors."""
+    objects: dict[str, list[str] | None] = {name: ["temperature", "target"] for name in sensors}
+    objects["heaters"] = ["available_sensors"]
+    objects["print_stats"] = None
+    objects["virtual_sdcard"] = ["progress"]
+    objects["webhooks"] = ["state", "state_message"]
+    status: dict[str, Any] = client.printer_objects_query(objects=objects).get("status", {})
+    return status
+
+
 class KlipperApp(App):
     """The klipperctl TUI application."""
 
@@ -105,6 +129,7 @@ class KlipperApp(App):
         api_key: str | None = None,
         timeout: float = 30.0,
         poll_interval: float = 2.0,
+        charts: bool = True,
         **kwargs: object,
     ) -> None:
         super().__init__(**kwargs)
@@ -116,6 +141,14 @@ class KlipperApp(App):
         self._poll_in_flight = False
         self._last_poll_error: str | None = None
         self._consecutive_poll_errors = 0
+        # The fonts of the Linux console have no braille characters.
+        self._charts = charts and os.environ.get("TERM") != "linux"
+        self._sensors = ["extruder", "heater_bed"]
+        self._history = TemperatureHistory()
+        self._history_gap = max(6.0, 3 * poll_interval)  # seconds without an answer
+        self._history_loaded = False
+        self._last_answer = 0.0
+        self._klipper_state = ""
         self._stop_key = PressFilter()
         self._stop_entry = PressFilter()
         self._stops_sent = 0
@@ -141,7 +174,9 @@ class KlipperApp(App):
         from klipperctl.tui.screens.console import ConsoleScreen
         from klipperctl.tui.screens.dashboard import DashboardScreen
 
-        self.install_screen(DashboardScreen(printer_url=self._printer_url), "dashboard")
+        self.install_screen(
+            DashboardScreen(printer_url=self._printer_url, charts=self._charts), "dashboard"
+        )
         self.install_screen(ConsoleScreen(), "console")
         self.install_screen(CommandMenuScreen(), "commands")
         self.push_screen("dashboard")
@@ -296,16 +331,12 @@ class KlipperApp(App):
             try:
                 client = self._build_sync_client()
                 try:
-                    status = client.printer_objects_query(
-                        objects={
-                            "extruder": ["temperature", "target"],
-                            "heater_bed": ["temperature", "target"],
-                            "print_stats": None,
-                            "virtual_sdcard": ["progress"],
-                            "webhooks": ["state", "state_message"],
-                        }
-                    )
-                    return status.get("status", {})
+                    status = _query(client, self._sensors)
+                    available = status.get("heaters", {}).get("available_sensors") or []
+                    if not set(available) <= set(self._sensors):
+                        self._sensors = list(dict.fromkeys([*self._sensors, *available]))
+                        status = _query(client, self._sensors)
+                    return status
                 except MoonrakerAPIError:
                     klipper = _klipper_problem(client)
                     if klipper is None:
@@ -342,7 +373,49 @@ class KlipperApp(App):
             return
         self._reset_poll_backoff()
         self._show_connection(None)
-        self._update_dashboard(data)
+        now = time.time()
+        state = data.get("webhooks", {}).get("state") or KLIPPER_READY
+        heaters = _readings(data)
+        self._record_temperatures(now, heaters, state)
+        self._update_dashboard(data, heaters, state != KLIPPER_READY, now)
+
+    def _record_temperatures(
+        self, now: float, heaters: dict[str, tuple[float, float | None]], state: str
+    ) -> None:
+        """Keep the values for the charts, also while another screen is open."""
+        since, self._last_answer = self._last_answer, now
+        became_ready = state == KLIPPER_READY != self._klipper_state
+        self._klipper_state = state
+        if not heaters:
+            return
+        if state != KLIPPER_READY:  # Klipper keeps the targets, but the heaters are off
+            self._history.add(now, {name: (value, 0.0) for name, (value, _) in heaters.items()})
+        else:
+            self._history.add(now, heaters)
+        # Moonraker sets up its store when Klipper is ready.
+        if now - since > self._history_gap or (became_ready and not self._history_loaded):
+            self._load_history(since)
+
+    def _load_history(self, since: float) -> None:
+        """Fill the charts from Moonraker's store. Without it, they start empty."""
+
+        def _fetch() -> Any:
+            try:
+                client = self._build_sync_client()
+                try:
+                    return client.server_temperaturestore(include_monitors=False)
+                finally:
+                    client.close()
+            except Exception:
+                return None
+
+        async def _worker() -> None:
+            store = await asyncio.to_thread(_fetch)
+            if store:
+                self._history_loaded = True
+                self._history.load(time.time(), store, since)
+
+        self.run_worker(_worker, group="temperature_store")
 
     def _on_poll_error(self, message: str) -> None:
         """Surface a poll worker error to the user and apply backoff.
@@ -377,7 +450,13 @@ class KlipperApp(App):
             return
         callback(items)
 
-    def _update_dashboard(self, data: dict[str, Any]) -> None:
+    def _update_dashboard(
+        self,
+        data: dict[str, Any],
+        heaters: dict[str, tuple[float, float | None]],
+        heaters_off: bool,
+        now: float,
+    ) -> None:
         """Push data to the dashboard screen."""
         from klipperctl.tui.screens.dashboard import DashboardScreen
 
@@ -393,16 +472,10 @@ class KlipperApp(App):
 
         screen.update_status(data)
 
-        heaters: dict[str, tuple[float, float]] = {}
-        for key, values in data.items():
-            # Klipper answers null for a heater that it doesn't have.
-            if isinstance(values, dict) and values.get("temperature") is not None:
-                temp = float(values["temperature"])
-                target = float(values.get("target") or 0)
-                heaters[key] = (temp, target)
         if heaters:
-            state = data.get("webhooks", {}).get("state") or KLIPPER_READY
-            screen.update_temperatures(heaters, heaters_off=state != KLIPPER_READY)
+            screen.update_temperatures(
+                heaters, heaters_off, self._history, now=now, gap=self._history_gap
+            )
 
     def fetch_gcode_store(
         self,
